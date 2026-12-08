@@ -10,6 +10,8 @@ enum PilotStyle {
     static let surface = adaptive(light: 0xFFFFFF, dark: 0x292A2D)
     static let sidebar = adaptive(light: 0xEFEFF0, dark: 0x202123)
     static let selected = adaptive(light: 0xE4E5E8, dark: 0x3B3C40)
+    static let warningBackground = adaptive(light: 0xFFF3DC, dark: 0x383126)
+    static let warningAccent = adaptive(light: 0x905A0B, dark: 0xF1BF72)
     static let key = adaptive(light: 0xEDEDF0, dark: 0x323336)
 
     private static func adaptive(light: Int, dark: Int) -> Color {

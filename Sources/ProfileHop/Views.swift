@@ -39,13 +39,14 @@ struct SwitcherView: View {
             results
             if let error = model.message ?? model.catalogError {
                 HStack(alignment: .top, spacing: 8) {
-                    Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
+                    Image(systemName: "exclamationmark.triangle").foregroundStyle(PilotStyle.warningAccent)
                     Text(error).font(.callout).fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if model.message != nil {
                         IconControl(symbol: "xmark", label: "关闭提示") { model.message = nil }
                     }
                 }.padding(.horizontal, 18).padding(.vertical, 8)
+                    .background(PilotStyle.warningBackground)
             }
             if !model.trusted {
                 Divider()
@@ -84,7 +85,7 @@ struct SwitcherView: View {
 
     private var permissionBar: some View {
         HStack(spacing: 8) {
-            Image(systemName: "accessibility").foregroundStyle(PilotStyle.muted)
+            Image(systemName: "exclamationmark.triangle").foregroundStyle(PilotStyle.warningAccent)
                 .accessibilityHidden(true)
             Text(model.permissionTarget.map { "请开启辅助功能以切换到「" + $0 + "」" }
                  ?? "切换已有窗口需要辅助功能权限")
@@ -93,7 +94,7 @@ struct SwitcherView: View {
             Spacer(minLength: 4)
             PermissionSettingsButton(showShortcut: true, action: model.permission)
         }.padding(.leading, 19).padding(.trailing, 14).frame(height: 44)
-            .background(PilotStyle.surface)
+            .background(PilotStyle.warningBackground)
     }
 
     private var results: some View {
