@@ -1,0 +1,23 @@
+#!/bin/bash
+set -euo pipefail
+
+# Derive both native packages from one signed Universal app, including its Sparkle helpers.
+app="${1:?usage: package-thin-apps.sh <universal.app> <output-directory>}"
+out="${2:?missing output directory}"
+executable="$app/Contents/MacOS/ChromeProfilePilot"
+version="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")"
+lipo "$executable" -verify_arch arm64 x86_64
+codesign --verify --deep --strict --all-architectures "$app"
+
+mkdir -p "$out"
+stage="$(mktemp -d "$out/thin.XXXXXX")"
+trap 'rm -rf "$stage"' EXIT
+for arch in arm64 x86_64; do
+    thin="$stage/$arch/Chrome Profile Pilot.app"
+    mkdir -p "$stage/$arch"
+    ditto --arch "$arch" "$app" "$thin"
+    test "$(lipo -archs "$thin/Contents/MacOS/ChromeProfilePilot")" = "$arch"
+    codesign --verify --deep --strict --all-architectures "$thin"
+    ditto -c -k --keepParent --norsrc "$thin" "$stage/ChromeProfilePilot-$version-$arch.zip"
+done
+mv "$stage/"*.zip "$out/"

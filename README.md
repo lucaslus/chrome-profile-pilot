@@ -4,7 +4,7 @@ macOS 菜单栏工具，用全局快捷键在 Google Chrome Profile 之间切换
 
 ## 安装与更新
 
-从 [GitHub Releases](https://github.com/lucaslus/chrome-profile-pilot/releases/latest) 下载 ZIP，解压后将 **Chrome Profile Pilot.app** 放进「应用程序」再打开。本版本使用 ad hoc 签名，未经过 Apple Developer ID 公证，首次打开下载的应用时 macOS 可能会拦截。
+从 [GitHub Releases](https://github.com/lucaslus/chrome-profile-pilot/releases/latest) 按芯片选择 ZIP：M 系列选 **Apple Silicon（arm64）**，Intel 选 **Intel（x86_64）**，两类 Mac 都可使用 **Universal**。解压后将 **Chrome Profile Pilot.app** 放进「应用程序」再打开。本版本使用 ad hoc 签名，未经过 Apple Developer ID 公证，首次打开下载的应用时 macOS 可能会拦截。
 
 在菜单栏图标中选择 **检查更新…**，也可以在 **设置 → 通用** 中检查。应用运行时默认每天检查一次；发现新版时菜单栏图标会变成下载箭头。点击菜单中的版本号可查看更新并选择安装、重启。自动检查开关位于同一设置页。v1.2.3 及更早版本需先手动安装一次带更新功能的版本。
 
@@ -48,8 +48,8 @@ open "/Applications/Chrome Profile Pilot.app"
 ### 发布新版本
 
 1. 在 `Info.plist` 中递增 `CFBundleVersion`，并设置新的 `CFBundleShortVersionString`。将改动提交到准备发布的 Git 版本。
-2. 在持有项目签名私钥的 Mac 上运行 `./scripts/package-update.sh`。脚本构建通用应用，校验钥匙串中的公钥是否与应用匹配，并在 `dist/releases/v<版本>/` 生成 ZIP 和已签名的 `appcast.xml`。
-3. 为同一 Git 提交创建名为 `v<版本>` 的 GitHub Release 草稿，同时上传两个文件，在确认就绪后发布为 Latest。订阅地址始终指向 Latest 的 `appcast.xml`，清单里的 ZIP 链接指向对应版本的 Release。
+2. 在持有项目签名私钥的 Mac 上运行 `./scripts/package-update.sh`。脚本构建通用应用，校验钥匙串中的公钥是否与应用匹配，并在 `dist/releases/v<版本>/` 生成 `arm64`、`x86_64`、`universal` 三个 ZIP 和已签名的 `appcast.xml`。
+3. 为同一 Git 提交创建名为 `v<版本>` 的 GitHub Release 草稿，上传三个 ZIP 和更新清单，在确认就绪后发布为 Latest。订阅地址始终指向 Latest 的 `appcast.xml`，应用内更新统一下载对应版本的 Universal 包。
 
 更新清单与安装包使用 Ed25519 签名，应用在解压前验证安装包。发布密钥保存在发布者的 macOS 登录钥匙串中，账户名为 `com.lucas.ProfileHop.updates`。
 
