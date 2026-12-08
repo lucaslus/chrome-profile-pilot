@@ -36,6 +36,7 @@ struct SwitcherView: View {
             searchBar
             Divider()
             sectionHeading
+            results
             if let error = model.message ?? model.catalogError {
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
@@ -46,10 +47,13 @@ struct SwitcherView: View {
                     }
                 }.padding(.horizontal, 18).padding(.vertical, 8)
             }
-            results
+            if !model.trusted {
+                Divider()
+                permissionBar
+            }
             Divider()
             actions
-        }
+        }.frame(height: 437)
             .onReceive(NotificationCenter.default.publisher(for: .focusProfileSearch)) { _ in
                 hoveredID = nil
             }
@@ -74,17 +78,22 @@ struct SwitcherView: View {
             Text(searching ? "搜索结果" : "我的 Profile").fontWeight(.medium)
             Text(verbatim: "\(model.filtered.count)").monospacedDigit()
             Spacer()
-            if !model.trusted {
-                Button { model.permission() } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "lock.open")
-                        Text("授权切换已有窗口")
-                        Image(systemName: "arrow.up.right").font(.system(size: 9))
-                    }
-                }.buttonStyle(.plain).help("在系统设置中允许 Chrome Profile Pilot 使用辅助功能")
-            }
         }.font(.system(size: 11)).foregroundStyle(PilotStyle.muted)
             .padding(.horizontal, 19).frame(height: 32)
+    }
+
+    private var permissionBar: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "accessibility").foregroundStyle(PilotStyle.muted)
+                .accessibilityHidden(true)
+            Text(model.permissionTarget.map { "请开启辅助功能以切换到「" + $0 + "」" }
+                 ?? "切换已有窗口需要辅助功能权限")
+                .font(.system(size: 12)).foregroundStyle(PilotStyle.ink)
+                .lineLimit(1).truncationMode(.tail)
+            Spacer(minLength: 4)
+            PermissionSettingsButton(showShortcut: true, action: model.permission)
+        }.padding(.leading, 19).padding(.trailing, 14).frame(height: 44)
+            .background(PilotStyle.surface)
     }
 
     private var results: some View {
@@ -119,7 +128,6 @@ struct SwitcherView: View {
         }
         // Reset the scroll position together with the result set.
         .id(model.query)
-        .frame(height: 305)
     }
 
     private func row(_ profile: ChromeProfile, selected: Bool) -> some View {

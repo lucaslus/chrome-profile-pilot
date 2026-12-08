@@ -171,8 +171,11 @@ struct SettingsView: View {
         Divider().padding(.vertical, 5)
         heading("切换已有 Chrome 窗口")
         setting("辅助功能", icon: "hand.raised") {
-            Button(model.trusted ? "已授权 · 检查" : "打开授权设置") { model.permission() }
-                .buttonStyle(.plain).padding(.horizontal, 8).frame(height: 24).modifier(ControlSurface())
+            if model.trusted {
+                Label("已开启", systemImage: "checkmark").foregroundStyle(PilotStyle.muted)
+            } else {
+                PermissionSettingsButton(action: model.permission)
+            }
         }
     }
 

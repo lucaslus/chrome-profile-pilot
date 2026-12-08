@@ -6,7 +6,7 @@ enum SwitchError: LocalizedError {
     case permission, duplicateName, chromeMissing, menuMissing, disabled, pressFailed, verification, creationVerification, creationFailed
     var errorDescription: String? {
         switch self {
-        case .permission: return "请在系统设置 → 隐私与安全性 → 辅助功能中允许 Chrome Profile Pilot，然后重试。"
+        case .permission: return "切换已有窗口需要辅助功能权限。"
         case .duplicateName: return "有多个 Profile 使用相同名称。请先在 Chrome 中为它们设置不同名称，避免切换到错误账户。"
         case .chromeMissing: return "没有找到 Google Chrome，请先安装 Google Chrome。"
         case .menuMissing: return "无法识别 Chrome 的 Profile 菜单。请退出 Chrome 的弹出对话框后重试。"

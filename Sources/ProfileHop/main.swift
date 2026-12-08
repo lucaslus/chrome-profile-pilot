@@ -66,9 +66,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             }
             // Let the input method consume arrows, Return and Escape while choosing a candidate.
             if let editor = self.panel.firstResponder as? NSTextInputClient, editor.hasMarkedText() { return event }
-            if modifiers == .command && event.charactersIgnoringModifiers?.lowercased() == "p" {
-                self.model.openProfilePicker()
-                return nil
+            if modifiers == .command {
+                switch event.charactersIgnoringModifiers?.lowercased() {
+                case "p": self.model.openProfilePicker(); return nil
+                case "o" where !self.model.trusted: self.model.permission(); return nil
+                default: break
+                }
             }
             guard modifiers.isEmpty else { return event }
             switch event.keyCode {

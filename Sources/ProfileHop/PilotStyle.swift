@@ -110,3 +110,36 @@ struct IconControl: View {
         }.buttonStyle(.borderless).accessibilityLabel(label).help(label)
     }
 }
+
+struct PermissionSettingsButton: View {
+    var showShortcut = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 7) {
+                Text("打开设置").font(.system(size: 12, weight: .semibold))
+                if showShortcut {
+                    Text(verbatim: "⌘O").font(.system(size: 11, weight: .medium))
+                        .opacity(0.75).accessibilityHidden(true)
+                } else {
+                    Image(systemName: "arrow.up.right").font(.system(size: 10, weight: .semibold))
+                        .accessibilityHidden(true)
+                }
+            }
+        }.buttonStyle(PermissionButtonStyle()).fixedSize()
+            .accessibilityLabel("打开辅助功能设置")
+            .help(showShortcut ? "打开系统的辅助功能设置（⌘O）" : "打开系统的辅助功能设置")
+    }
+
+    private struct PermissionButtonStyle: ButtonStyle {
+        @State private var hovered = false
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label.padding(.horizontal, 10).frame(height: 28)
+                .foregroundStyle(PilotStyle.page)
+                .background(PilotStyle.ink.opacity(configuration.isPressed ? 0.72 : (hovered ? 1 : 0.9)),
+                            in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .contentShape(Rectangle()).onHover { hovered = $0 }
+        }
+    }
+}

@@ -24,7 +24,7 @@ macOS 菜单栏工具，用全局快捷键在 Google Chrome Profile 之间切换
 
 默认呼出键为 `⌃⌥P`，避开 Raycast / Spotlight 常见的空格组合，以及 macOS 输入法切换组合。所有全局热键采用独占注册；已有程序注册了同一组合时会提示冲突，启动时自动展示设置页。检测范围是系统已注册的全局热键，其他软件的应用内快捷键或自定义键盘监听仍需实际使用确认。
 
-首次切换前，点击应用中的“去授权”，在 **系统设置 → 隐私与安全性 → 辅助功能** 中允许 **Chrome Profile Pilot**。如果列表未显示应用，可点击 `+`，选择 `~/Applications/Chrome Profile Pilot.app`。授权后返回应用重试即可。
+点击搜索面板底部的 **打开设置**，或在面板内按 `⌘O`，在 **系统设置 → 隐私与安全性 → 辅助功能** 中允许 **Chrome Profile Pilot**。如果列表未显示应用，可点击 `+`，选择 `~/Applications/Chrome Profile Pilot.app`。授权后返回应用重试即可。
 
 应用通过辅助功能调用 Chrome 原生的“Profiles / 个人资料”菜单。已有窗口由 Chrome 自己激活；没有窗口时由 Chrome 创建。Chrome 未运行时使用 `--profile-directory` 启动所选 Profile。辅助功能权限缺失或菜单识别失败时会给出提示，不会静默通过启动命令重复开窗口。
 

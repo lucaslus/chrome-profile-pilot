@@ -14,7 +14,10 @@ final class AppModel: ObservableObject {
     @Published var message: String?
     @Published var catalogError: String?
     @Published var shortcutProblems: [String] = []
-    @Published var trusted = AXIsProcessTrusted()
+    @Published var permissionTarget: String?
+    @Published var trusted = AXIsProcessTrusted() {
+        didSet { if trusted && permissionTarget != nil { permissionTarget = nil } }
+    }
     @Published var isSwitching = false
     @Published var launcher: KeyBinding
     @Published var directModifiers: UInt32
@@ -146,6 +149,7 @@ final class AppModel: ObservableObject {
 
     func chooseID(_ id: String) {
         guard !isSwitching else { return }
+        permissionTarget = nil
         // Re-read before every switch, but preserve this shortcut's target ID.
         refresh()
         guard let profile = profiles.first(where: { $0.id == id }) else {
@@ -155,14 +159,17 @@ final class AppModel: ObservableObject {
         }
         isSwitching = true
         message = nil
-        hidePanel?()
+        if trusted { hidePanel?() }
         Task { @MainActor in
             defer { self.isSwitching = false }
             do {
                 try await ChromeSwitcher().switchTo(profile, profiles: self.profiles)
+            } catch SwitchError.permission {
+                self.permissionTarget = profile.name
+                self.trusted = AXIsProcessTrusted()
+                self.showPanel?()
             } catch {
                 self.message = error.localizedDescription
-                self.trusted = AXIsProcessTrusted()
                 self.showPanel?()
             }
         }
