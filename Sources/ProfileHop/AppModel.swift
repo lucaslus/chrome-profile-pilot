@@ -29,6 +29,7 @@ final class AppModel: ObservableObject {
     var hidePanel: (() -> Void)?
     var showSettings: (() -> Void)?
     var didChange: (() -> Void)?
+    private(set) var registeredProfileSlots: [String: Int] = [:]
     private let hotKeys = HotKeyManager()
     private let defaults = UserDefaults.standard
     private var pendingProfiles: [ChromeProfile] = []
@@ -79,21 +80,29 @@ final class AppModel: ObservableObject {
 
     func configureHotKeys() {
         hotKeys.clear()
+        registeredProfileSlots.removeAll()
         shortcutProblems = []
         if !hotKeys.register(launcher, id: 1, action: { [weak self] in self?.showPanel?() }) {
             shortcutProblems.append(L10n.text("%@ is in use. Choose another shortcut.", launcher.label))
         }
         for (index, profile) in profiles.prefix(9).enumerated() {
             let binding = KeyBinding(keyCode: KeyBinding.digitCodes[index], modifiers: directModifiers)
-            if !hotKeys.register(binding, id: UInt32(index + 10), action: { [weak self] in self?.chooseID(profile.id) }) {
+            if hotKeys.register(binding, id: UInt32(index + 10), action: { [weak self] in self?.chooseID(profile.id) }) {
+                registeredProfileSlots[profile.id] = index + 1
+            } else {
                 shortcutProblems.append(L10n.text("%@ is unavailable. Change the number shortcut modifiers.", binding.label))
             }
         }
     }
 
     func pauseHotKeys(_ paused: Bool) {
-        if paused { hotKeys.clear() }
-        else { configureHotKeys() }
+        if paused {
+            hotKeys.clear()
+            registeredProfileSlots.removeAll()
+        } else {
+            configureHotKeys()
+        }
+        didChange?()
     }
 
     func updateLauncher(_ binding: KeyBinding) {

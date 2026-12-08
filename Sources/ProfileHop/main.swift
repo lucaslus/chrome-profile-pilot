@@ -58,8 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         statusItem.button?.toolTip = L10n.text("Chrome Profile Pilot · %@", model.launcher.label)
         updateNotice = updates.$availableVersion.sink { [weak self] version in
             guard let self else { return }
-            let symbol = version == nil ? "person.2.crop.square.stack" : "arrow.down.circle.fill"
-            self.statusItem.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Chrome Profile Pilot")
+            self.statusItem.button?.image = StatusBarIcon.image(updateAvailable: version != nil)
             self.rebuildMenu(updateVersion: version)
         }
         panel = SearchPanel(contentRect: NSRect(x: 0, y: 0, width: 584, height: 437),
@@ -196,11 +195,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         manage.image = NSImage(systemSymbolName: "person.2", accessibilityDescription: nil)
         menu.addItem(manage)
         menu.addItem(.separator())
+        if !model.registeredProfileSlots.isEmpty {
+            menu.addItem(.profileShortcutHint(modifiers: model.directModifiers))
+        }
         for profile in model.profiles {
-            let label = model.slotLabel(profile)
-            let item = NSMenuItem(title: profile.name + (label.isEmpty ? "" : "    \(label)"), action: #selector(selectProfile(_:)), keyEquivalent: "")
+            let item = NSMenuItem.profile(profile, slot: model.registeredProfileSlots[profile.id], action: #selector(selectProfile(_:)))
             item.target = self
-            item.representedObject = profile.id
             if let avatar = model.avatars[profile.id]?.copy() as? NSImage {
                 avatar.size = NSSize(width: 20, height: 20)
                 item.image = avatar

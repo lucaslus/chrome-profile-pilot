@@ -59,6 +59,7 @@
 "Open the Chrome profile picker (⌘P)" = "Open the Chrome profile picker (⌘P)";
 "Paste" = "Paste";
 "Permissions" = "Permissions";
+"Press %@ + a number to switch" = "Press %@ + a number to switch";
 "Press shortcut · Esc to cancel" = "Press shortcut · Esc to cancel";
 "Profile menu unavailable. Close any Chrome dialogs and retry." = "Profile menu unavailable. Close any Chrome dialogs and retry.";
 "Profile not yet listed. Check Chrome and refresh." = "Profile not yet listed. Check Chrome and refresh.";

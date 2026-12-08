@@ -15,7 +15,7 @@ macOS 菜单栏工具，用全局快捷键在 Google Chrome Profile 之间切换
 搜索面板、设置和菜单栏列表优先显示 Chrome 本地缓存的 Google 账号头像，无缓存时使用字母占位。不向 Google 发请求；Chrome 中另选的内置卡通头像可能与 Google 账号头像不同。
 
 - `Control + Option + P`（`⌃⌥P`）：呼出搜索框，输入 Profile 名称或目录，方向键选择，回车切换，Esc 收起。
-- `Control + Option + 1…9`：直接切换前 9 个 Profile。
+- `Control + Option + 1…9`：直接切换前 9 个 Profile。菜单顶部显示当前修饰键，每个 Profile 旁只显示对应数字。
 - 菜单栏图标 → 设置：录制呼出快捷键、更换数字快捷键修饰键、调整 Profile 顺序、启用登录启动。
 - 点击面板中的“添加”或菜单栏中的“添加个人资料…”，或在面板中按 `Command + N`：由 Chrome 创建独立的新 Profile，并直接打开 Google 账号登录页。这个入口不需要辅助功能权限。
 - 在搜索面板中按 `⌘P` 或点击“管理”，即可打开 Chrome 自带的 `chrome://profile-picker/`。菜单栏图标中也有同一入口。

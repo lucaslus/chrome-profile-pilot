@@ -59,6 +59,7 @@
 "Open the Chrome profile picker (⌘P)" = "打开 Chrome 个人资料管理器（⌘P）";
 "Paste" = "粘贴";
 "Permissions" = "权限";
+"Press %@ + a number to switch" = "按 %@ + 数字切换";
 "Press shortcut · Esc to cancel" = "按下快捷键 · Esc 取消";
 "Profile menu unavailable. Close any Chrome dialogs and retry." = "个人资料菜单不可用。请关闭 Chrome 弹窗后重试。";
 "Profile not yet listed. Check Chrome and refresh." = "新资料尚未出现，请查看 Chrome 后刷新。";
