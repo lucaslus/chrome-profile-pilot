@@ -1,0 +1,112 @@
+import AppKit
+import SwiftUI
+import ProfileCore
+
+enum PilotStyle {
+    static let ink = adaptive(light: 0x2E3033, dark: 0xF1F1F3)
+    static let muted = adaptive(light: 0x62646A, dark: 0xB0B1B6)
+    static let border = adaptive(light: 0x000000, dark: 0xFFFFFF).opacity(0.12)
+    static let page = adaptive(light: 0xF8F8F9, dark: 0x232426)
+    static let surface = adaptive(light: 0xFFFFFF, dark: 0x292A2D)
+    static let sidebar = adaptive(light: 0xEFEFF0, dark: 0x202123)
+    static let selected = adaptive(light: 0xE4E5E8, dark: 0x3B3C40)
+    static let key = adaptive(light: 0xEDEDF0, dark: 0x323336)
+
+    private static func adaptive(light: Int, dark: Int) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let rgb = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+            return NSColor(srgbRed: CGFloat(rgb >> 16) / 255,
+                           green: CGFloat((rgb >> 8) & 255) / 255,
+                           blue: CGFloat(rgb & 255) / 255, alpha: 1)
+        })
+    }
+}
+
+private struct PaletteMaterial: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = .popover
+        view.blendingMode = .behindWindow
+        view.state = .active
+        return view
+    }
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
+}
+
+struct PaletteBackground: View {
+    @Environment(\.accessibilityReduceTransparency) private var solid
+    var body: some View {
+        ZStack {
+            if !solid { PaletteMaterial().accessibilityHidden(true) }
+            PilotStyle.page.opacity(solid ? 1 : 0.88)
+        }
+    }
+}
+
+struct KeyCap: View {
+    let text: String
+    var highlighted = false
+
+    var body: some View {
+        Text(verbatim: text)
+            .font(.system(size: 11, weight: .medium, design: .default)).monospacedDigit()
+            .fixedSize().padding(.horizontal, 5).frame(minWidth: 19, minHeight: 18)
+            .foregroundStyle(highlighted ? PilotStyle.ink : PilotStyle.muted)
+            .background(highlighted ? PilotStyle.surface : PilotStyle.key, in: RoundedRectangle(cornerRadius: 4))
+            .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(PilotStyle.border, lineWidth: 0.5) }
+    }
+}
+
+struct ProfileAvatar: View {
+    let profile: ChromeProfile
+    let image: NSImage?
+    let size: CGFloat
+
+    // A directory keeps its color when the user reorders profiles or filters the list.
+    private var tint: Color {
+        let colors: [Color] = [.indigo, .teal, .purple, .pink, .blue, .brown]
+        let index = profile.id.utf8.reduce(0) { ($0 * 31 + Int($1)) % colors.count }
+        return colors[index]
+    }
+
+    var body: some View {
+        ZStack {
+            if let image {
+                Image(nsImage: image).resizable().scaledToFill()
+            } else {
+                Circle().fill(tint.opacity(0.18))
+                Text(String(profile.name.prefix(1)).uppercased())
+                    .font(.system(size: size * 0.43, weight: .semibold, design: .rounded))
+            }
+        }.frame(width: size, height: size).clipShape(Circle())
+            .overlay { Circle().strokeBorder(PilotStyle.border, lineWidth: 0.65) }
+            .accessibilityHidden(true)
+    }
+}
+
+extension ChromeProfile {
+    var displayDetail: String {
+        let localSuffix = " (\(name))"
+        if menuName.hasSuffix(localSuffix), menuName.count > localSuffix.count {
+            return String(menuName.dropLast(localSuffix.count))
+        }
+        if menuName.caseInsensitiveCompare(name) != .orderedSame { return menuName }
+        if directory.hasPrefix("ProfileHop-"), let id = UUID(uuidString: String(directory.dropFirst(11))) {
+            return "本机 Profile · " + id.uuidString.prefix(8).lowercased()
+        }
+        return directory
+    }
+}
+
+struct IconControl: View {
+    let symbol: String
+    let label: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 13, weight: .medium))
+                .frame(width: 28, height: 26).contentShape(Rectangle())
+        }.buttonStyle(.borderless).accessibilityLabel(label).help(label)
+    }
+}
