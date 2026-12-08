@@ -8,6 +8,10 @@ import ProfileCore
 final class AppModel: ObservableObject {
     @Published var profiles: [ChromeProfile] = []
     @Published var avatars: [String: NSImage] = [:]
+    @Published var settingsSection = SettingsSection.shortcuts
+    @Published var language = AppLanguage.selected
+    @Published var isChangingLanguage = false
+    var changeLanguage: ((AppLanguage) -> Void)?
     @Published var showingSettings = false
     @Published var query = ""
     @Published var selectedIndex = 0
@@ -65,7 +69,7 @@ final class AppModel: ObservableObject {
         } catch {
             profiles = []
             avatars = [:]
-            catalogError = "读取 Chrome Profile 失败：\(error.localizedDescription)"
+            catalogError = error is ProfileError ? error.localizedDescription : L10n.text("Couldn’t load profiles. %@", error.localizedDescription)
         }
         trusted = AXIsProcessTrusted()
         selectedIndex = min(selectedIndex, max(0, filtered.count - 1))
@@ -77,12 +81,12 @@ final class AppModel: ObservableObject {
         hotKeys.clear()
         shortcutProblems = []
         if !hotKeys.register(launcher, id: 1, action: { [weak self] in self?.showPanel?() }) {
-            shortcutProblems.append("\(launcher.label) 已被其他应用占用，请更换呼出快捷键。")
+            shortcutProblems.append(L10n.text("%@ is in use. Choose another shortcut.", launcher.label))
         }
         for (index, profile) in profiles.prefix(9).enumerated() {
             let binding = KeyBinding(keyCode: KeyBinding.digitCodes[index], modifiers: directModifiers)
             if !hotKeys.register(binding, id: UInt32(index + 10), action: { [weak self] in self?.chooseID(profile.id) }) {
-                shortcutProblems.append("\(binding.label) 注册失败，请更换数字快捷键修饰键。")
+                shortcutProblems.append(L10n.text("%@ is unavailable. Change the number shortcut modifiers.", binding.label))
             }
         }
     }
@@ -153,7 +157,7 @@ final class AppModel: ObservableObject {
         // Re-read before every switch, but preserve this shortcut's target ID.
         refresh()
         guard let profile = profiles.first(where: { $0.id == id }) else {
-            message = catalogError ?? "这个 Profile 已被删除，请刷新列表。"
+            message = catalogError ?? L10n.text("Profile removed. Refresh the list.")
             showPanel?()
             return
         }

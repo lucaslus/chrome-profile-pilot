@@ -20,6 +20,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var permissionTimer: Timer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        let options = CommandLine.arguments
+        if let index = options.firstIndex(of: "--language-settings"), options.indices.contains(index + 1),
+           let pid = Int32(options[index + 1]), let previous = NSRunningApplication(processIdentifier: pid),
+           previous.bundleURL == Bundle.main.bundleURL {
+            // Let Launch Services finish opening this instance before the old one quits.
+            Task { @MainActor in
+                let deadline = Date().addingTimeInterval(10)
+                while !previous.isTerminated && Date() < deadline {
+                    try? await Task.sleep(nanoseconds: 100_000_000)
+                }
+                self.startApplication()
+            }
+        } else {
+            startApplication()
+        }
+    }
+
+    private func startApplication() {
         let others = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "com.lucas.ProfileHop")
             .filter { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }
         if let existing = others.first {
@@ -32,11 +50,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         model.showPanel = { [weak self] in self?.presentPanel() }
         model.hidePanel = { [weak self] in self?.panel.orderOut(nil) }
         model.showSettings = { [weak self] in self?.presentSettings() }
+        model.changeLanguage = { [weak self] in self?.reopen(in: $0) }
         model.didChange = { [weak self] in self?.refreshMenu() }
         updates.start()
         setupMainMenu()
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        statusItem.button?.toolTip = "Chrome Profile Pilot · \(model.launcher.label) 切换 Chrome Profile"
+        statusItem.button?.toolTip = L10n.text("Chrome Profile Pilot · %@", model.launcher.label)
         updateNotice = updates.$availableVersion.sink { [weak self] version in
             guard let self else { return }
             let symbol = version == nil ? "person.2.crop.square.stack" : "arrow.down.circle.fill"
@@ -45,7 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }
         panel = SearchPanel(contentRect: NSRect(x: 0, y: 0, width: 584, height: 437),
             styleMask: [.borderless], backing: .buffered, defer: false)
-        panel.title = "Chrome Profile Pilot · 切换 Chrome Profile"
+        panel.title = "Chrome Profile Pilot"
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true
@@ -95,31 +114,59 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             presentPanel()
         }
         if CommandLine.arguments.contains("--show") { presentPanel() }
-        if !model.shortcutProblems.isEmpty { presentSettings() }
+        if CommandLine.arguments.contains("--language-settings") {
+            model.settingsSection = .general
+            presentSettings()
+        } else if !model.shortcutProblems.isEmpty {
+            presentSettings()
+        }
+    }
+
+    private func reopen(in language: AppLanguage) {
+        guard language != model.language, !model.isChangingLanguage else { return }
+        let previous = model.language
+        model.isChangingLanguage = true
+        model.language = language
+        language.save()
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.createsNewApplicationInstance = true
+        configuration.arguments = ["--language-settings", String(ProcessInfo.processInfo.processIdentifier)]
+        Task { @MainActor in
+            do {
+                _ = try await NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration)
+                NSApp.terminate(nil)
+            } catch {
+                previous.save()
+                model.language = previous
+                model.isChangingLanguage = false
+                model.message = L10n.text("Couldn’t reopen the app. Try again.")
+                presentPanel()
+            }
+        }
     }
 
     func setupMainMenu() {
         let menu = NSMenu()
         let root = NSMenuItem()
         let appMenu = NSMenu()
-        let add = NSMenuItem(title: "添加 Profile 并登录新账号…", action: #selector(addProfile), keyEquivalent: "n")
+        let add = NSMenuItem(title: L10n.text("Add profile…"), action: #selector(addProfile), keyEquivalent: "n")
         add.target = self
         appMenu.addItem(add)
         appMenu.addItem(.separator())
-        let settings = NSMenuItem(title: "设置…", action: #selector(openSettings), keyEquivalent: ",")
+        let settings = NSMenuItem(title: L10n.text("Settings…"), action: #selector(openSettings), keyEquivalent: ",")
         settings.target = self
         appMenu.addItem(settings)
         appMenu.addItem(updateMenuItem(version: nil))
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "退出 Chrome Profile Pilot", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: L10n.text("Quit Chrome Profile Pilot"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         root.submenu = appMenu
         menu.addItem(root)
-        let edit = NSMenuItem(title: "编辑", action: nil, keyEquivalent: "")
-        let editMenu = NSMenu(title: "编辑")
-        editMenu.addItem(withTitle: "剪切", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        editMenu.addItem(withTitle: "拷贝", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        editMenu.addItem(withTitle: "粘贴", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        editMenu.addItem(withTitle: "全选", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        let edit = NSMenuItem(title: L10n.text("Edit"), action: nil, keyEquivalent: "")
+        let editMenu = NSMenu(title: L10n.text("Edit"))
+        editMenu.addItem(withTitle: L10n.text("Cut"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        editMenu.addItem(withTitle: L10n.text("Copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: L10n.text("Paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        editMenu.addItem(withTitle: L10n.text("Select All"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         edit.submenu = editMenu
         menu.addItem(edit)
         NSApp.mainMenu = menu
@@ -128,7 +175,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private func refreshMenu() { rebuildMenu(updateVersion: updates.availableVersion) }
 
     private func updateMenuItem(version: String?) -> NSMenuItem {
-        let item = NSMenuItem(title: version.map { "查看更新 · " + $0 } ?? "检查更新…",
+        let item = NSMenuItem(title: version.map { L10n.text("Update to %@", $0) } ?? L10n.text("Check for updates…"),
                               action: #selector(checkForUpdates), keyEquivalent: "")
         item.target = self
         return item
@@ -137,14 +184,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private func rebuildMenu(updateVersion: String?) {
         guard statusItem != nil else { return }
         let menu = NSMenu()
-        let search = NSMenuItem(title: "搜索 Profile…  \(model.launcher.label)", action: #selector(openSearch), keyEquivalent: "")
+        let search = NSMenuItem(title: L10n.text("Search profiles…  %@", model.launcher.label), action: #selector(openSearch), keyEquivalent: "")
         search.target = self
         menu.addItem(search)
-        let add = NSMenuItem(title: "添加 Profile 并登录新账号…", action: #selector(addProfile), keyEquivalent: "n")
+        let add = NSMenuItem(title: L10n.text("Add profile…"), action: #selector(addProfile), keyEquivalent: "n")
         add.target = self
         add.image = NSImage(systemSymbolName: "person.badge.plus", accessibilityDescription: nil)
         menu.addItem(add)
-        let manage = NSMenuItem(title: "管理 Profile…", action: #selector(openProfilePicker), keyEquivalent: "")
+        let manage = NSMenuItem(title: L10n.text("Manage profiles…"), action: #selector(openProfilePicker), keyEquivalent: "")
         manage.target = self
         manage.image = NSImage(systemSymbolName: "person.2", accessibilityDescription: nil)
         menu.addItem(manage)
@@ -161,24 +208,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             menu.addItem(item)
         }
         menu.addItem(.separator())
-        let settings = NSMenuItem(title: "设置快捷键与顺序…", action: #selector(openSettings), keyEquivalent: ",")
+        let settings = NSMenuItem(title: L10n.text("Settings…"), action: #selector(openSettings), keyEquivalent: ",")
         settings.target = self
         menu.addItem(settings)
         menu.addItem(updateMenuItem(version: updateVersion))
-        let refresh = NSMenuItem(title: "刷新 Profile", action: #selector(refreshProfiles), keyEquivalent: "")
+        let refresh = NSMenuItem(title: L10n.text("Refresh profiles"), action: #selector(refreshProfiles), keyEquivalent: "")
         refresh.target = self
         menu.addItem(refresh)
         menu.addItem(.separator())
-        menu.addItem(withTitle: "退出 Chrome Profile Pilot", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(withTitle: L10n.text("Quit Chrome Profile Pilot"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         statusItem.menu = menu
-        statusItem.button?.toolTip = "Chrome Profile Pilot · \(model.launcher.label) 切换 Chrome Profile"
+        statusItem.button?.toolTip = L10n.text("Chrome Profile Pilot · %@", model.launcher.label)
     }
 
     func presentPanel() {
         guard panel != nil else { return }
         if !panel.isVisible { model.query = ""; model.selectedIndex = 0 }
         model.showingSettings = false
-        panel.title = "Chrome Profile Pilot · 切换 Chrome Profile"
+        panel.title = "Chrome Profile Pilot"
         showPalette()
         NotificationCenter.default.post(name: .focusProfileSearch, object: nil)
     }
@@ -199,7 +246,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     func presentSettings() {
         model.showingSettings = true
-        panel.title = "Chrome Profile Pilot 设置"
+        panel.title = L10n.text("Chrome Profile Pilot Settings")
         showPalette()
         if !model.shortcutProblems.isEmpty {
             NotificationCenter.default.post(name: .showShortcutConflicts, object: nil)
@@ -247,10 +294,10 @@ if arguments.contains("--list") {
     } catch { fputs("\(error.localizedDescription)\n", stderr); exit(1) }
 }
 if arguments.contains("--doctor") {
-    print("Chrome: \(NSWorkspace.shared.urlForApplication(withBundleIdentifier: ChromeSwitcher.bundleID)?.path ?? "not installed")")
-    print("Accessibility: \(AXIsProcessTrusted() ? "granted" : "required — enable Chrome Profile Pilot in System Settings > Privacy & Security > Accessibility")")
-    do { print("Profiles: \(try ProfileCatalog.load().count)") }
-    catch { print("Profiles: \(error.localizedDescription)"); exit(1) }
+    print("Chrome: \(NSWorkspace.shared.urlForApplication(withBundleIdentifier: ChromeSwitcher.bundleID)?.path ?? L10n.text("Not installed"))")
+    print(L10n.text("Accessibility: %@", AXIsProcessTrusted() ? L10n.text("Enabled") : L10n.text("Enable in System Settings")))
+    do { print(L10n.text("Profiles: %@", String(try ProfileCatalog.load().count))) }
+    catch { print(L10n.text("Profiles: %@", error.localizedDescription)); exit(1) }
     exit(AXIsProcessTrusted() ? 0 : 2)
 }
 if let index = arguments.firstIndex(of: "--switch"), arguments.indices.contains(index + 1) {
@@ -261,7 +308,7 @@ if let index = arguments.firstIndex(of: "--switch"), arguments.indices.contains(
             let profiles = try ProfileCatalog.load()
             guard let target = profiles.first(where: { $0.id == arguments[index + 1] }) else { throw ProfileError.missingProfiles }
             try await ChromeSwitcher().switchTo(target, profiles: profiles)
-            print("Switched to \(target.name)")
+            print(L10n.text("Switched to %@", target.name))
             exit(0)
         } catch { fputs("\(error.localizedDescription)\n", stderr); exit(1) }
     }

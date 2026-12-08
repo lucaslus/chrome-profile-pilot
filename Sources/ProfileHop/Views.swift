@@ -43,7 +43,7 @@ struct SwitcherView: View {
                     Text(error).font(.callout).fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if model.message != nil {
-                        IconControl(symbol: "xmark", label: "关闭提示") { model.message = nil }
+                        IconControl(symbol: "xmark", label: L10n.text("Dismiss")) { model.message = nil }
                     }
                 }.padding(.horizontal, 18).padding(.vertical, 8)
                     .background(PilotStyle.warningBackground)
@@ -67,16 +67,16 @@ struct SwitcherView: View {
             ProfileSearchField(query: $model.query).frame(height: 26)
                 .onChange(of: model.query) { _ in model.selectedIndex = 0 }
             if !model.query.isEmpty {
-                IconControl(symbol: "xmark.circle", label: "清除搜索") { clearSearch() }
+                IconControl(symbol: "xmark.circle", label: L10n.text("Clear search")) { clearSearch() }
             }
-            IconControl(symbol: "slider.horizontal.3", label: "设置快捷键和 Profile 顺序") { model.showSettings?() }
+            IconControl(symbol: "slider.horizontal.3", label: L10n.text("Settings")) { model.showSettings?() }
                 .foregroundStyle(PilotStyle.muted)
         }.padding(.leading, 20).padding(.trailing, 12).frame(height: 59)
     }
 
     private var sectionHeading: some View {
         HStack(spacing: 7) {
-            Text(searching ? "搜索结果" : "我的 Profile").fontWeight(.medium)
+            Text(searching ? L10n.text("Results") : L10n.text("Profiles")).fontWeight(.medium)
             Text(verbatim: "\(model.filtered.count)").monospacedDigit()
             Spacer()
         }.font(.system(size: 11)).foregroundStyle(PilotStyle.muted)
@@ -87,8 +87,8 @@ struct SwitcherView: View {
         HStack(spacing: 8) {
             Image(systemName: "exclamationmark.triangle").foregroundStyle(PilotStyle.warningAccent)
                 .accessibilityHidden(true)
-            Text(model.permissionTarget.map { "请开启辅助功能以切换到「" + $0 + "」" }
-                 ?? "切换已有窗口需要辅助功能权限")
+            Text(model.permissionTarget.map { L10n.text("Enable Accessibility to switch to %@.", $0) }
+                 ?? L10n.text("Enable Accessibility to switch windows."))
                 .font(.system(size: 12)).foregroundStyle(PilotStyle.ink)
                 .lineLimit(1).truncationMode(.tail)
             Spacer(minLength: 4)
@@ -113,8 +113,8 @@ struct SwitcherView: View {
                     VStack(spacing: 9) {
                         Image(systemName: searching ? "magnifyingglass" : "person.crop.circle")
                             .font(.system(size: 22, weight: .regular)).foregroundStyle(PilotStyle.muted)
-                        Text(searching ? "没有匹配的 Profile" : "没有可用的 Chrome Profile").font(.headline)
-                        Button(searching ? "清除搜索" : "重新读取") {
+                        Text(searching ? L10n.text("No matches") : L10n.text("No profiles found")).font(.headline)
+                        Button(searching ? L10n.text("Clear search") : L10n.text("Reload")) {
                             if searching { clearSearch() } else { model.refresh() }
                         }.controlSize(.small)
                     }
@@ -154,7 +154,7 @@ struct SwitcherView: View {
                 if inside { hoveredID = profile.id } else if hoveredID == profile.id { hoveredID = nil }
             }
             .help(profile.menuName + " · " + profile.directory)
-            .accessibilityLabel("切换到 \(profile.name)，\(profile.displayDetail) \(shortcut)")
+            .accessibilityLabel(L10n.text("Switch to %@, %@ %@", profile.name, profile.displayDetail, shortcut))
             .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
@@ -163,33 +163,33 @@ struct SwitcherView: View {
             Button { model.addProfile() } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "person.badge.plus")
-                    Text("添加 Profile")
+                    Text(L10n.text("Add"))
                     KeyCap(text: "⌘N")
                 }
             }.buttonStyle(PaletteActionStyle()).disabled(model.isSwitching)
-                .accessibilityLabel("添加 Profile 并登录新账号")
-                .help("创建独立的 Chrome Profile 并打开 Google 账号登录页")
+                .accessibilityLabel(L10n.text("Add a profile and sign in"))
+                .help(L10n.text("Create a profile and sign in to Google"))
             Button { model.openProfilePicker() } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "person.2")
-                    Text("管理 Profile")
+                    Text(L10n.text("Manage"))
                     KeyCap(text: "⌘P")
                 }
             }.buttonStyle(PaletteActionStyle()).disabled(model.isSwitching)
-                .accessibilityLabel("管理 Profile").help("在 Chrome 中打开 Profile 管理器（⌘P）")
+                .accessibilityLabel(L10n.text("Manage profiles")).help(L10n.text("Open the Chrome profile picker (⌘P)"))
             Spacer()
             if model.isSwitching { ProgressView().controlSize(.small) }
             Image(systemName: "arrow.up.arrow.down").accessibilityHidden(true)
-            Text("选择")
+            Text(L10n.text("Select"))
             Divider().frame(height: 14).padding(.horizontal, 3)
             Button { model.chooseSelected() } label: {
                 HStack(spacing: 7) {
-                    Text("切换").fontWeight(.semibold)
+                    Text(L10n.text("Switch")).fontWeight(.semibold)
                     KeyCap(text: "↵", highlighted: true)
                 }
             }.buttonStyle(PaletteActionStyle()).foregroundStyle(PilotStyle.ink)
                 .disabled(model.filtered.isEmpty || model.isSwitching)
-                .accessibilityLabel("切换到选中的 Profile")
+                .accessibilityLabel(L10n.text("Switch to selected profile"))
         }.font(.system(size: 12)).foregroundStyle(PilotStyle.muted)
             .padding(.horizontal, 11).frame(height: 40)
             .background(PilotStyle.sidebar.opacity(0.68))

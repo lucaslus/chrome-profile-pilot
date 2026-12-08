@@ -25,6 +25,9 @@ ditto "$sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework" "$app/
 cp "$sparkle/LICENSE" "$app/Contents/Resources/Sparkle-LICENSE"
 swift scripts/make-icon.swift "$stage/ChromeProfilePilot.iconset"
 iconutil -c icns "$stage/ChromeProfilePilot.iconset" -o "$app/Contents/Resources/AppIcon.icns"
+for localization in Sources/ProfileCore/Resources/*.lproj; do
+    ditto "$localization" "$app/Contents/Resources/${localization##*/}"
+done
 cp Info.plist "$app/Contents/Info.plist"
 codesign --force --sign - --identifier com.lucas.ProfileHop "$app"
 codesign --verify --deep --strict "$app"

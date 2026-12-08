@@ -6,15 +6,15 @@ enum SwitchError: LocalizedError {
     case permission, duplicateName, chromeMissing, menuMissing, disabled, pressFailed, verification, creationVerification, creationFailed
     var errorDescription: String? {
         switch self {
-        case .permission: return "切换已有窗口需要辅助功能权限。"
-        case .duplicateName: return "有多个 Profile 使用相同名称。请先在 Chrome 中为它们设置不同名称，避免切换到错误账户。"
-        case .chromeMissing: return "没有找到 Google Chrome，请先安装 Google Chrome。"
-        case .menuMissing: return "无法识别 Chrome 的 Profile 菜单。请退出 Chrome 的弹出对话框后重试。"
-        case .disabled: return "Chrome 暂时禁用了这个 Profile 菜单项，请先处理 Chrome 中的对话框。"
-        case .pressFailed: return "Chrome 未能执行 Profile 切换，请关闭 Chrome 的菜单或对话框后重试。"
-        case .verification: return "已向 Chrome 发送切换请求，但未能确认切换完成。请检查 Chrome 后重试。"
-        case .creationVerification: return "已向 Chrome 发送新建请求，但尚未读取到新 Profile。请检查 Chrome 的窗口或提示，再刷新列表。"
-        case .creationFailed: return "Chrome 无法创建新 Profile。请检查 Chrome 是否能正常启动，然后重试。"
+        case .permission: return L10n.text("Enable Accessibility to switch windows.")
+        case .duplicateName: return L10n.text("Rename profiles with duplicate names in Chrome.")
+        case .chromeMissing: return L10n.text("Install Google Chrome to continue.")
+        case .menuMissing: return L10n.text("Profile menu unavailable. Close any Chrome dialogs and retry.")
+        case .disabled: return L10n.text("Close any Chrome dialogs and try again.")
+        case .pressFailed: return L10n.text("Couldn’t switch profiles. Close any Chrome menus and retry.")
+        case .verification: return L10n.text("Couldn’t confirm the switch. Check Chrome.")
+        case .creationVerification: return L10n.text("Profile not yet listed. Check Chrome and refresh.")
+        case .creationFailed: return L10n.text("Couldn’t create a profile. Reopen Chrome and retry.")
         }
     }
 }

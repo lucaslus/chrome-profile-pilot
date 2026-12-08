@@ -4,58 +4,57 @@ import Carbon
 import ProfileCore
 import ServiceManagement
 
-private enum SettingsSection: String, CaseIterable, Identifiable {
-    case shortcuts = "快捷键"
-    case profiles = "Profile 顺序"
-    case general = "通用"
+enum SettingsSection: String, CaseIterable, Identifiable {
+    case shortcuts = "Shortcuts"
+    case profiles = "Profile order"
+    case general = "General"
     var id: Self { self }
 }
 
 struct SettingsView: View {
     @ObservedObject var model: AppModel
     @EnvironmentObject private var updates: AppUpdates
-    @State private var section = SettingsSection.shortcuts
     @State private var loginEnabled = SMAppService.mainApp.status == .enabled
     @State private var loginError: String?
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 9) {
-                IconControl(symbol: "chevron.left", label: "返回搜索") { model.showPanel?() }
-                Text("设置").font(.system(size: 18, weight: .medium))
+                IconControl(symbol: "chevron.left", label: L10n.text("Back to search")) { model.showPanel?() }
+                Text(L10n.text("Settings")).font(.system(size: 18, weight: .medium))
                 Spacer()
-                IconControl(symbol: "xmark", label: "关闭设置") { model.hidePanel?() }
+                IconControl(symbol: "xmark", label: L10n.text("Close settings")) { model.hidePanel?() }
             }.padding(.horizontal, 12).frame(height: 59)
             Divider()
             HStack(spacing: 3) {
                 ForEach(SettingsSection.allCases) { item in
-                    Button { section = item } label: {
+                    Button { model.settingsSection = item } label: {
                         HStack(spacing: 5) {
-                            Text(item.rawValue)
+                            Text(L10n.text(item.rawValue))
                             if item == .shortcuts && !model.shortcutProblems.isEmpty {
                                 Image(systemName: "exclamationmark.circle").foregroundStyle(.orange)
                             }
                         }.padding(.horizontal, 10).frame(height: 26)
-                            .foregroundStyle(section == item ? PilotStyle.ink : PilotStyle.muted)
-                            .background(section == item ? PilotStyle.selected : .clear, in: RoundedRectangle(cornerRadius: 6))
+                            .foregroundStyle(model.settingsSection == item ? PilotStyle.ink : PilotStyle.muted)
+                            .background(model.settingsSection == item ? PilotStyle.selected : .clear, in: RoundedRectangle(cornerRadius: 6))
                             .contentShape(Rectangle())
-                    }.buttonStyle(.plain).accessibilityAddTraits(section == item ? .isSelected : [])
+                    }.buttonStyle(.plain).accessibilityAddTraits(model.settingsSection == item ? .isSelected : [])
                 }
                 Spacer()
-                if section == .profiles {
-                    IconControl(symbol: "arrow.clockwise", label: "刷新 Profile") { model.refresh() }
+                if model.settingsSection == .profiles {
+                    IconControl(symbol: "arrow.clockwise", label: L10n.text("Refresh profiles")) { model.refresh() }
                 }
             }.font(.system(size: 12, weight: .medium)).padding(.horizontal, 10).frame(height: 40)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    switch section {
+                    switch model.settingsSection {
                     case .shortcuts: shortcuts
                     case .profiles: profileOrder
                     case .general: general
                     }
                 }.padding(.horizontal, 19).padding(.bottom, 9)
                     .frame(maxWidth: .infinity, alignment: .leading)
-            }.id(section).frame(height: 297)
+            }.id(model.settingsSection).frame(height: 297)
             Divider()
             HStack(spacing: 6) {
                 Text("Chrome Profile Pilot")
@@ -64,11 +63,11 @@ struct SettingsView: View {
                 }
                 Spacer()
                 Button { model.showPanel?() } label: {
-                    HStack(spacing: 6) { Text("返回搜索"); KeyCap(text: "esc") }
+                    HStack(spacing: 6) { Text(L10n.text("Back to search")); KeyCap(text: "esc") }
                 }.buttonStyle(.plain)
             }.font(.system(size: 11)).foregroundStyle(PilotStyle.muted)
                 .padding(.horizontal, 18).frame(height: 40).background(PilotStyle.sidebar.opacity(0.68))
-        }.onReceive(NotificationCenter.default.publisher(for: .showShortcutConflicts)) { _ in section = .shortcuts }
+        }.onReceive(NotificationCenter.default.publisher(for: .showShortcutConflicts)) { _ in model.settingsSection = .shortcuts }
     }
 
     private func heading(_ title: String) -> some View {
@@ -77,14 +76,14 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var shortcuts: some View {
-        heading("全局快捷键")
-        setting("呼出搜索面板", icon: "magnifyingglass") {
+        heading(L10n.text("Global shortcuts"))
+        setting(L10n.text("Open search"), icon: "magnifyingglass") {
             ShortcutRecorder(binding: model.launcher, onRecording: { model.pauseHotKeys($0) },
                              onChange: { model.updateLauncher($0) })
                 .fixedSize().padding(.horizontal, 8).frame(minWidth: 52, minHeight: 24)
                 .modifier(ControlSurface())
         }
-        setting("数字直达 1–9", icon: "number") {
+        setting(L10n.text("Switch with 1–9"), icon: "number") {
             Menu {
                 ForEach(modifierOptions, id: \.value) { option in
                     Button {
@@ -98,19 +97,20 @@ struct SettingsView: View {
                 Text(verbatim: KeyBinding.modifierLabel(model.directModifiers))
             }.menuStyle(.borderlessButton).fixedSize()
                 .padding(.horizontal, 6).frame(minWidth: 52, minHeight: 24).modifier(ControlSurface())
-                .help("选择数字快捷键的修饰键")
-                .accessibilityLabel("数字直达修饰键").accessibilityValue(KeyBinding.modifierLabel(model.directModifiers))
+                .help(L10n.text("Choose modifier keys"))
+                .accessibilityLabel(L10n.text("Number shortcut modifiers")).accessibilityValue(KeyBinding.modifierLabel(model.directModifiers))
         }
         ForEach(model.shortcutProblems, id: \.self) { issue in
             Label(issue, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.orange)
         }
         Divider().padding(.vertical, 5)
-        heading("搜索面板内")
-        shortcut("选择 Profile", "↑↓")
-        shortcut("切换到所选 Profile", "↵")
-        shortcut("添加 Profile", "⌘N")
-        shortcut("打开 Chrome Profile 管理器", "⌘P")
-        shortcut("关闭面板", "esc")
+        heading(L10n.text("In the search panel"))
+        shortcut(L10n.text("Select a profile"), "↑↓")
+        shortcut(L10n.text("Switch to selection"), "↵")
+        shortcut(L10n.text("Add profile"), "⌘N")
+        shortcut(L10n.text("Manage profiles"), "⌘P")
+        if !model.trusted { shortcut(L10n.text("Open Accessibility settings"), "⌘O") }
+        shortcut(L10n.text("Close panel"), "esc")
     }
 
     private var modifierOptions: [(value: UInt32, name: String)] {
@@ -129,7 +129,7 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var profileOrder: some View {
-        heading("前 9 个 Profile 可用数字快捷键直达")
+        heading(L10n.text("Number shortcuts use the first 9 profiles."))
         if let error = model.catalogError { Text(error).font(.callout) }
         ForEach(Array(model.profiles.enumerated()), id: \.element.id) { index, profile in
             HStack(spacing: 10) {
@@ -141,9 +141,9 @@ struct SettingsView: View {
                     KeyCap(text: KeyBinding.modifierLabel(model.directModifiers) + String(slot))
                 }
                 HStack(spacing: 0) {
-                    IconControl(symbol: "chevron.up", label: "向上移动 \(profile.name)") { model.move(profile, by: -1) }
+                    IconControl(symbol: "chevron.up", label: L10n.text("Move %@ up", profile.name)) { model.move(profile, by: -1) }
                         .disabled(index == 0)
-                    IconControl(symbol: "chevron.down", label: "向下移动 \(profile.name)") { model.move(profile, by: 1) }
+                    IconControl(symbol: "chevron.down", label: L10n.text("Move %@ down", profile.name)) { model.move(profile, by: 1) }
                         .disabled(index == model.profiles.count - 1)
                 }
             }.frame(height: 41)
@@ -151,28 +151,37 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var general: some View {
-        heading("软件更新")
+        setting(L10n.text("Language"), icon: "globe") {
+            Picker(L10n.text("Language"), selection: Binding(get: { model.language }, set: { model.changeLanguage?($0) })) {
+                ForEach(AppLanguage.allCases, id: \.self) { language in
+                    Text(verbatim: language.title).tag(language)
+                }
+            }.labelsHidden().fixedSize().disabled(model.isChangingLanguage)
+                .help(L10n.text("Changing the language reopens the app."))
+        }
+        Divider().padding(.vertical, 5)
+        heading(L10n.text("Updates"))
         setting("GitHub Releases", icon: "arrow.down.circle") {
-            Button(updates.availableVersion.map { "查看更新 · " + $0 } ?? "检查更新…") { updates.check() }
+            Button(updates.availableVersion.map { L10n.text("Update to %@", $0) } ?? L10n.text("Check for updates…")) { updates.check() }
                 .buttonStyle(.plain).padding(.horizontal, 8).frame(height: 24).modifier(ControlSurface())
                 .disabled(!updates.canCheck)
         }
-        setting("每天自动检查更新", icon: "clock") {
-            Toggle("每天自动检查更新", isOn: Binding(get: { updates.automaticChecks }, set: updates.setAutomaticChecks))
+        setting(L10n.text("Check daily"), icon: "clock") {
+            Toggle(L10n.text("Check daily"), isOn: Binding(get: { updates.automaticChecks }, set: updates.setAutomaticChecks))
                 .toggleStyle(.switch).labelsHidden().controlSize(.small)
         }
         Divider().padding(.vertical, 5)
-        heading("菜单栏")
-        setting("登录时启动", icon: "power") {
-            Toggle("登录时启动 Chrome Profile Pilot", isOn: Binding(get: { loginEnabled }, set: setLoginEnabled))
+        heading(L10n.text("Startup"))
+        setting(L10n.text("Open at login"), icon: "power") {
+            Toggle(L10n.text("Open at login"), isOn: Binding(get: { loginEnabled }, set: setLoginEnabled))
                 .toggleStyle(.switch).labelsHidden().controlSize(.small)
         }
         if let loginError { Text(loginError).font(.callout).foregroundStyle(.red) }
         Divider().padding(.vertical, 5)
-        heading("切换已有 Chrome 窗口")
-        setting("辅助功能", icon: "hand.raised") {
+        heading(L10n.text("Permissions"))
+        setting(L10n.text("Accessibility"), icon: "hand.raised") {
             if model.trusted {
-                Label("已开启", systemImage: "checkmark").foregroundStyle(PilotStyle.muted)
+                Label(L10n.text("Enabled"), systemImage: "checkmark").foregroundStyle(PilotStyle.muted)
             } else {
                 PermissionSettingsButton(action: model.permission)
             }

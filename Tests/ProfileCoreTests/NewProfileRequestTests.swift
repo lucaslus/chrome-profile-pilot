@@ -23,7 +23,7 @@ final class NewProfileRequestTests: XCTestCase {
         let directory = root.appendingPathComponent(request.directory)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
-        XCTAssertEqual(ProfileCatalog.createdProfile(directory: request.directory, root: root)?.name, "新 Profile")
+        XCTAssertEqual(ProfileCatalog.createdProfile(directory: request.directory, root: root)?.name, L10n.text("New profile"))
         let data = try JSONSerialization.data(withJSONObject: ["profile": ["name": "Person 1"]])
         try data.write(to: directory.appendingPathComponent("Preferences"))
         XCTAssertEqual(ProfileCatalog.createdProfile(directory: request.directory, root: root)?.name, "Person 1")

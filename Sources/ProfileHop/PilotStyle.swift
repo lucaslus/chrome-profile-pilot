@@ -94,7 +94,7 @@ extension ChromeProfile {
         }
         if menuName.caseInsensitiveCompare(name) != .orderedSame { return menuName }
         if directory.hasPrefix("ProfileHop-"), let id = UUID(uuidString: String(directory.dropFirst(11))) {
-            return "本机 Profile · " + id.uuidString.prefix(8).lowercased()
+            return L10n.text("Local profile · %@", id.uuidString.prefix(8).lowercased())
         }
         return directory
     }
@@ -120,7 +120,7 @@ struct PermissionSettingsButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 7) {
-                Text("打开设置").font(.system(size: 12, weight: .semibold))
+                Text(L10n.text("Open Settings")).font(.system(size: 12, weight: .semibold))
                 if showShortcut {
                     Text(verbatim: "⌘O").font(.system(size: 11, weight: .medium))
                         .opacity(0.75).accessibilityHidden(true)
@@ -130,8 +130,8 @@ struct PermissionSettingsButton: View {
                 }
             }
         }.buttonStyle(PermissionButtonStyle()).fixedSize()
-            .accessibilityLabel("打开辅助功能设置")
-            .help(showShortcut ? "打开系统的辅助功能设置（⌘O）" : "打开系统的辅助功能设置")
+            .accessibilityLabel(L10n.text("Open Accessibility settings"))
+            .help(showShortcut ? L10n.text("Open Accessibility settings (⌘O)") : L10n.text("Open Accessibility settings"))
     }
 
     private struct PermissionButtonStyle: ButtonStyle {

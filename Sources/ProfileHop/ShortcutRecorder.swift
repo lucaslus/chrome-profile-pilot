@@ -1,3 +1,4 @@
+import ProfileCore
 import AppKit
 import SwiftUI
 
@@ -11,8 +12,8 @@ struct ShortcutRecorder: NSViewRepresentable {
         button.onRecording = onRecording
         button.isBordered = false
         button.font = .systemFont(ofSize: 12, weight: .medium)
-        button.toolTip = "录制呼出搜索面板的快捷键"
-        button.setAccessibilityLabel("录制呼出快捷键")
+        button.toolTip = L10n.text("Record search shortcut")
+        button.setAccessibilityLabel(L10n.text("Record search shortcut"))
         button.target = button
         button.action = #selector(RecorderButton.beginRecording)
         return button
@@ -35,7 +36,7 @@ final class RecorderButton: NSButton {
     @objc func beginRecording() {
         recording = true
         onRecording?(true)
-        title = "请按快捷键… Esc 取消"
+        title = L10n.text("Press shortcut · Esc to cancel")
         setAccessibilityValue(title)
         window?.makeFirstResponder(self)
     }

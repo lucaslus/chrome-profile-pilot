@@ -28,8 +28,8 @@ public enum ProfileError: LocalizedError {
     case invalidState, missingProfiles
     public var errorDescription: String? {
         switch self {
-        case .invalidState: return "Chrome 的 Profile 配置格式无法识别，请确认 Chrome 已正常启动过。"
-        case .missingProfiles: return "没有找到可用的 Chrome Profile。请先在 Google Chrome 中创建 Profile。"
+        case .invalidState: return L10n.text("Cannot read Chrome’s profile settings. Reopen Chrome.")
+        case .missingProfiles: return L10n.text("Create a profile in Chrome to get started.")
         }
     }
 }
@@ -128,7 +128,7 @@ public enum ProfileCatalog {
         let url = root.appendingPathComponent(directory, isDirectory: true)
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), isDirectory.boolValue else { return nil }
-        var name = "新 Profile"
+        var name = L10n.text("New profile")
         if let data = try? Data(contentsOf: url.appendingPathComponent("Preferences")),
            let preferences = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
            let profile = preferences["profile"] as? [String: Any],

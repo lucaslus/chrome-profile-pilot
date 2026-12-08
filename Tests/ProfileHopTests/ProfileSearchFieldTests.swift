@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import XCTest
+import ProfileCore
 @testable import ProfileHop
 
 final class ProfileSearchFieldTests: XCTestCase {
@@ -19,7 +20,7 @@ final class ProfileSearchFieldTests: XCTestCase {
             return view.subviews.compactMap { textField(in: $0) }.first
         }
         let field = try XCTUnwrap(textField(in: host))
-        XCTAssertEqual(field.placeholderAttributedString?.string, "搜索 Chrome Profile…")
+        XCTAssertEqual(field.placeholderAttributedString?.string, L10n.text("Search profiles…"))
         XCTAssertTrue(window.makeFirstResponder(field))
         let editor = try XCTUnwrap(field.currentEditor() as? NSTextView)
         editor.setMarkedText("muse", selectedRange: NSRange(location: 4, length: 0),

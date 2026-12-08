@@ -10,13 +10,15 @@ macOS 菜单栏工具，用全局快捷键在 Google Chrome Profile 之间切换
 
 ## 使用
 
+界面默认跟随系统语言。可在 **设置 → 通用 → 语言**（**Settings → General → Language**）选择简体中文或 English。切换后应用会重新打开。
+
 搜索面板、设置和菜单栏列表优先显示 Chrome 本地缓存的 Google 账号头像，无缓存时使用字母占位。不向 Google 发请求；Chrome 中另选的内置卡通头像可能与 Google 账号头像不同。
 
 - `Control + Option + P`（`⌃⌥P`）：呼出搜索框，输入 Profile 名称或目录，方向键选择，回车切换，Esc 收起。
 - `Control + Option + 1…9`：直接切换前 9 个 Profile。
 - 菜单栏图标 → 设置：录制呼出快捷键、更换数字快捷键修饰键、调整 Profile 顺序、启用登录启动。
-- 点击面板或菜单栏中的“添加 Profile 并登录新账号”，或在面板中按 `Command + N`：由 Chrome 创建独立的新 Profile，并直接打开 Google 账号登录页。这个入口不需要辅助功能权限。
-- 在搜索面板中按 `⌘P` 或点击“管理 Profile”，即可打开 Chrome 自带的 `chrome://profile-picker/`。菜单栏图标中也有同一入口。
+- 点击面板中的“添加”或菜单栏中的“添加个人资料…”，或在面板中按 `Command + N`：由 Chrome 创建独立的新 Profile，并直接打开 Google 账号登录页。这个入口不需要辅助功能权限。
+- 在搜索面板中按 `⌘P` 或点击“管理”，即可打开 Chrome 自带的 `chrome://profile-picker/`。菜单栏图标中也有同一入口。
 
 新 Profile 拥有独立的 Cookie 和登录会话，创建后自动追加到切换列表。登录后重新呼出面板会刷新 Chrome 保存的名称和头像。Google 网页登录与 Chrome 同步分别由 Chrome 处理；若 Chrome 询问是否登录浏览器或开启同步，可自行选择。关闭登录窗口后，已创建的空 Profile 仍会保留，可在 Chrome 中管理。
 
@@ -24,7 +26,7 @@ macOS 菜单栏工具，用全局快捷键在 Google Chrome Profile 之间切换
 
 默认呼出键为 `⌃⌥P`，避开 Raycast / Spotlight 常见的空格组合，以及 macOS 输入法切换组合。所有全局热键采用独占注册；已有程序注册了同一组合时会提示冲突，启动时自动展示设置页。检测范围是系统已注册的全局热键，其他软件的应用内快捷键或自定义键盘监听仍需实际使用确认。
 
-点击搜索面板底部的 **打开设置**，或在面板内按 `⌘O`，在 **系统设置 → 隐私与安全性 → 辅助功能** 中允许 **Chrome Profile Pilot**。如果列表未显示应用，可点击 `+`，选择 `~/Applications/Chrome Profile Pilot.app`。授权后返回应用重试即可。
+点击搜索面板底部的 **打开设置**，或在面板内按 `⌘O`，在 **系统设置 → 隐私与安全性 → 辅助功能** 中允许 **Chrome Profile Pilot**。如果列表未显示应用，可点击 `+`，选择 `/Applications/Chrome Profile Pilot.app`。授权后返回应用重试即可。
 
 应用通过辅助功能调用 Chrome 原生的“Profiles / 个人资料”菜单。已有窗口由 Chrome 自己激活；没有窗口时由 Chrome 创建。Chrome 未运行时使用 `--profile-directory` 启动所选 Profile。辅助功能权限缺失或菜单识别失败时会给出提示，不会静默通过启动命令重复开窗口。
 
@@ -37,9 +39,8 @@ macOS 菜单栏工具，用全局快捷键在 Google Chrome Profile 之间切换
 ```sh
 swift test
 ./scripts/build-app.sh
-mkdir -p ~/Applications
-ditto 'dist/Chrome Profile Pilot.app' "$HOME/Applications/Chrome Profile Pilot.app"
-open "$HOME/Applications/Chrome Profile Pilot.app"
+ditto 'dist/Chrome Profile Pilot.app' "/Applications/Chrome Profile Pilot.app"
+open "/Applications/Chrome Profile Pilot.app"
 ```
 
 构建产物为 `dist/Chrome Profile Pilot.app`。首次构建会通过 SwiftPM 下载固定版本的 Sparkle。辅助功能授权由 macOS 管理，ad hoc 签名的应用更换版本后可能需要重新授权。
@@ -55,10 +56,10 @@ open "$HOME/Applications/Chrome Profile Pilot.app"
 ## 诊断
 
 ```sh
-"$HOME/Applications/Chrome Profile Pilot.app/Contents/MacOS/ChromeProfilePilot" --list
-"$HOME/Applications/Chrome Profile Pilot.app/Contents/MacOS/ChromeProfilePilot" --doctor
-"$HOME/Applications/Chrome Profile Pilot.app/Contents/MacOS/ChromeProfilePilot" --switch 'Profile 1'
-open "$HOME/Applications/Chrome Profile Pilot.app" --args --show
+"/Applications/Chrome Profile Pilot.app/Contents/MacOS/ChromeProfilePilot" --list
+"/Applications/Chrome Profile Pilot.app/Contents/MacOS/ChromeProfilePilot" --doctor
+"/Applications/Chrome Profile Pilot.app/Contents/MacOS/ChromeProfilePilot" --switch 'Profile 1'
+open "/Applications/Chrome Profile Pilot.app" --args --show
 ```
 
 `--doctor` 返回码：0 为配置和辅助功能就绪，1 为 Profile 读取失败，2 为缺少辅助功能权限。该检查不执行切换，也不检测快捷键冲突。实际切换后会检查 Chrome 菜单中的勾选状态；不能确认完成时会提示检查 Chrome。

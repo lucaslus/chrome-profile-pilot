@@ -1,3 +1,4 @@
+import ProfileCore
 import AppKit
 import SwiftUI
 
@@ -18,9 +19,9 @@ struct ProfileSearchField: NSViewRepresentable {
         field.usesSingleLineMode = true
         field.lineBreakMode = .byClipping
         field.placeholderAttributedString = NSAttributedString(
-            string: "搜索 Chrome Profile…", attributes: [.foregroundColor: NSColor.secondaryLabelColor])
-        field.setAccessibilityLabel("搜索 Chrome Profile")
-        field.setAccessibilityHelp("输入 Profile 名称或目录")
+            string: L10n.text("Search profiles…"), attributes: [.foregroundColor: NSColor.secondaryLabelColor])
+        field.setAccessibilityLabel(L10n.text("Search profiles"))
+        field.setAccessibilityHelp(L10n.text("Search by name or folder"))
         field.setContentHuggingPriority(.defaultLow, for: .horizontal)
         field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         return field
