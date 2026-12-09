@@ -1,12 +1,12 @@
 # Chrome Profile Pilot
 
-macOS 菜单栏工具，用全局快捷键在 Google Chrome Profile 之间切换。使用 Swift、AppKit 和 SwiftUI 构建，通过 Sparkle 检查和安装更新。适用于 macOS 13 及以上版本，支持 Intel 和 Apple Silicon。
+macOS 菜单栏工具，用全局快捷键在 Google Chrome Profile 之间切换。使用 Swift、AppKit 和 SwiftUI 构建，直接通过 GitHub Releases + SHA-256 校验检查并原地安装更新（零第三方依赖）。适用于 macOS 13 及以上版本，支持 Intel 和 Apple Silicon。
 
 ## 安装与更新
 
-从 [GitHub Releases](https://github.com/lucaslus/chrome-profile-pilot/releases/latest) 按芯片选择 ZIP：M 系列选 **Apple Silicon（arm64）**，Intel 选 **Intel（x86_64）**，两类 Mac 都可使用 **Universal**。解压后将 **Chrome Profile Pilot.app** 放进「应用程序」再打开。本版本使用 ad hoc 签名，未经过 Apple Developer ID 公证，首次打开下载的应用时 macOS 可能会拦截。
+从 [GitHub Releases](https://github.com/lucaslus/chrome-profile-pilot/releases/latest) 按芯片选择 DMG 安装包：M 系列选 **Apple Silicon（arm64）**，Intel 选 **Intel（x86_64）**，两类 Mac 都可使用 **Universal**。双击 DMG 后将 **Chrome Profile Pilot.app** 拖进右侧 **Applications** 文件夹再打开，避免在下载目录直接运行触发 AppTranslocation。若发布包未使用 Developer ID 公证，首次打开时 macOS 可能会拦截。
 
-在菜单栏图标中选择 **检查更新…**，也可以在 **设置 → 通用** 中检查。应用运行时默认每天检查一次；发现新版时菜单栏图标会变成下载箭头。点击菜单中的版本号可查看更新并选择安装、重启。自动检查开关位于同一设置页。v1.2.3 及更早版本需先手动安装一次带更新功能的版本。
+在菜单栏图标中选择 **检查更新…**，也可以在 **设置 → 通用** 中检查。应用运行时默认每天检查一次 GitHub Releases；发现新版时菜单栏图标会变成下载箭头。点击菜单中的版本号可查看更新说明并选择 **安装并重启**：应用会下载对应架构的安装包，对照 `SHA256SUMS.txt` 校验 SHA-256 并验证代码签名，随后通过 macOS `RENAME_SWAP` 原子替换应用并自动重启（启动失败会自动回滚）。自动检查开关位于同一设置页。
 
 ## 使用
 
@@ -26,7 +26,9 @@ macOS 菜单栏工具，用全局快捷键在 Google Chrome Profile 之间切换
 
 默认呼出键为 `⌃⌥P`，避开 Raycast / Spotlight 常见的空格组合，以及 macOS 输入法切换组合。所有全局热键采用独占注册；已有程序注册了同一组合时会提示冲突，启动时自动展示设置页。检测范围是系统已注册的全局热键，其他软件的应用内快捷键或自定义键盘监听仍需实际使用确认。
 
-点击搜索面板底部的 **打开设置**，或在面板内按 `⌘O`，在 **系统设置 → 隐私与安全性 → 辅助功能** 中允许 **Chrome Profile Pilot**。如果列表未显示应用，可点击 `+`，选择 `/Applications/Chrome Profile Pilot.app`。授权后返回应用重试即可。
+点击搜索面板底部的 **打开设置**，或在面板内按 `⌘O`，在 **系统设置 → 隐私与安全性 → 辅助功能**（macOS 27 起名称为 **设备控制和数据访问**）中允许 **Chrome Profile Pilot**。如果列表未显示应用，可点击 `+`，选择 `/Applications/Chrome Profile Pilot.app`。授权后返回应用重试即可。
+
+在较新的 macOS（如 macOS 27 及以上）上，系统会保护 `~/Library/Application Support/Google/Chrome/` 目录。如面板显示权限设置页，请先确认已通过 DMG 将应用拖入 `/Applications` 并从那里启动，然后逐项点击 **打开设置** 开启 **Chrome 数据**（**系统设置 → 隐私与安全性 → 文件与文件夹** 中允许 **Google Chrome**）和 **设备控制和数据访问**。授权期间面板会保持打开并实时打勾，全部开启后自动进入个人资料列表。
 
 应用通过辅助功能调用 Chrome 原生的“Profiles / 个人资料”菜单。已有窗口由 Chrome 自己激活；没有窗口时由 Chrome 创建。Chrome 未运行时使用 `--profile-directory` 启动所选 Profile。辅助功能权限缺失或菜单识别失败时会给出提示，不会静默通过启动命令重复开窗口。
 
@@ -39,19 +41,16 @@ macOS 菜单栏工具，用全局快捷键在 Google Chrome Profile 之间切换
 ```sh
 swift test
 ./scripts/build-app.sh
-ditto 'dist/Chrome Profile Pilot.app' "/Applications/Chrome Profile Pilot.app"
-open "/Applications/Chrome Profile Pilot.app"
+./scripts/package-dmg.sh 'dist/Chrome Profile Pilot.app' 'dist/ChromeProfilePilot-universal.dmg'
 ```
 
-构建产物为 `dist/Chrome Profile Pilot.app`。首次构建会通过 SwiftPM 下载固定版本的 Sparkle。辅助功能授权由 macOS 管理，ad hoc 签名的应用更换版本后可能需要重新授权。
+构建产物为 `dist/Chrome Profile Pilot.app`，并可通过 `scripts/package-dmg.sh` 生成带拖拽到「应用程序」布局的 `.dmg` 安装包。构建脚本会自动从钥匙串检测可用的签名证书（优先 `Developer ID Application`，其次 `Apple Development`，也可通过 `PILOT_SIGN_IDENTITY` 显式指定），未找到证书时才回退到 ad hoc 签名（`-`）。使用固定证书签名可保持稳定代码要求，避免重新构建或更新后导致 macOS TCC 权限失效。
 
 ### 发布新版本
 
-1. 在 `Info.plist` 中递增 `CFBundleVersion`，并设置新的 `CFBundleShortVersionString`。将改动提交到准备发布的 Git 版本。
-2. 在持有项目签名私钥的 Mac 上运行 `./scripts/package-update.sh`。脚本构建通用应用，校验钥匙串中的公钥是否与应用匹配，并在 `dist/releases/v<版本>/` 生成 `arm64`、`x86_64`、`universal` 三个 ZIP 和已签名的 `appcast.xml`。
-3. 为同一 Git 提交创建名为 `v<版本>` 的 GitHub Release 草稿，上传三个 ZIP 和更新清单，在确认就绪后发布为 Latest。订阅地址始终指向 Latest 的 `appcast.xml`，应用内更新统一下载对应版本的 Universal 包。
-
-更新清单与安装包使用 Ed25519 签名，应用在解压前验证安装包。发布密钥保存在发布者的 macOS 登录钥匙串中，账户名为 `com.lucas.ProfileHop.updates`。
+1. 在 `Info.plist` 中递增 `CFBundleVersion`，并设置新的 `CFBundleShortVersionString`。将改动提交到准备发布的 Git 版本并打上 `v<版本>` 标签。
+2. 运行 `./scripts/package-update.sh`。脚本构建通用应用，并在 `dist/releases/v<版本>/` 生成 `arm64`、`x86_64`、`universal` 的 `.dmg`（拖拽安装）与 `.zip`（应用内自动更新）安装包，以及 `SHA256SUMS.txt` 校验文件。
+3. 创建名为 `v<版本>` 的 GitHub Release，上传 `dist/releases/v<版本>/` 中的全部安装包和 `SHA256SUMS.txt` 并发布为 Latest。不需要任何额外更新私钥或 `appcast.xml`。
 
 ## 诊断
 

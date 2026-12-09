@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 public struct ChromeProfile: Identifiable, Equatable, Sendable {
@@ -24,13 +25,29 @@ public struct ChromeProfile: Identifiable, Equatable, Sendable {
     }
 }
 
-public enum ProfileError: LocalizedError {
-    case invalidState, missingProfiles
+public enum ProfileError: LocalizedError, Equatable {
+    case invalidState, missingProfiles, permissionDenied
     public var errorDescription: String? {
         switch self {
         case .invalidState: return L10n.text("Cannot read Chrome’s profile settings. Reopen Chrome.")
         case .missingProfiles: return L10n.text("Create a profile in Chrome to get started.")
+        case .permissionDenied: return L10n.text("Allow Chrome data access in Privacy & Security → Files & Folders (or Full Disk Access).")
         }
+    }
+
+    public static func isPermissionDenied(_ error: Error) -> Bool {
+        var current: NSError? = error as NSError
+        while let nsError = current {
+            if nsError.domain == NSCocoaErrorDomain, nsError.code == CocoaError.fileReadNoPermission.rawValue {
+                return true
+            }
+            if nsError.domain == NSPOSIXErrorDomain,
+               nsError.code == Int(EPERM) || nsError.code == Int(EACCES) {
+                return true
+            }
+            current = nsError.userInfo[NSUnderlyingErrorKey] as? NSError
+        }
+        return false
     }
 }
 
@@ -114,9 +131,26 @@ public enum ProfileCatalog {
         return result
     }
 
-    public static func load(savedOrder: [String] = []) throws -> [ChromeProfile] {
-        let url = chromeRoot.appendingPathComponent("Local State")
-        let result = try decode(Data(contentsOf: url), savedOrder: savedOrder)
+    public static func hasReadAccess(root: URL = chromeRoot) -> Bool {
+        let url = root.appendingPathComponent("Local State")
+        let fd = Darwin.open(url.path, O_RDONLY)
+        if fd >= 0 {
+            Darwin.close(fd)
+            return true
+        }
+        return errno != EPERM && errno != EACCES
+    }
+
+    public static func load(savedOrder: [String] = [], root: URL = chromeRoot) throws -> [ChromeProfile] {
+        let url = root.appendingPathComponent("Local State")
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch {
+            if ProfileError.isPermissionDenied(error) { throw ProfileError.permissionDenied }
+            throw error
+        }
+        let result = try decode(data, savedOrder: savedOrder)
         guard !result.isEmpty else { throw ProfileError.missingProfiles }
         return result
     }

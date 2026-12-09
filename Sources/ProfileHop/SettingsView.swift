@@ -109,7 +109,7 @@ struct SettingsView: View {
         shortcut(L10n.text("Switch to selection"), "↵")
         shortcut(L10n.text("Add profile"), "⌘N")
         shortcut(L10n.text("Manage profiles"), "⌘P")
-        if !model.trusted { shortcut(L10n.text("Open Accessibility settings"), "⌘O") }
+        if !model.trusted { shortcut(PrivacySettings.accessibilitySettingsLabel(), "⌘O") }
         shortcut(L10n.text("Close panel"), "esc")
     }
 
@@ -130,7 +130,17 @@ struct SettingsView: View {
 
     @ViewBuilder private var profileOrder: some View {
         heading(L10n.text("Number shortcuts use the first 9 profiles."))
-        if let error = model.catalogError { Text(error).font(.callout) }
+        if model.fileAccessDenied {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(model.isTranslocated
+                     ? L10n.text("Move Chrome Profile Pilot to Applications before granting permissions.")
+                     : L10n.text("Allow Google Chrome in Files & Folders"))
+                    .font(.callout).foregroundStyle(PilotStyle.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                PermissionSettingsButton(accessibilityLabel: L10n.text("Open Files & Folders settings"),
+                                         action: model.openFilesAndFoldersSettings)
+            }.padding(.top, 6)
+        } else if let error = model.catalogError { Text(error).font(.callout) }
         ForEach(Array(model.profiles.enumerated()), id: \.element.id) { index, profile in
             HStack(spacing: 10) {
                 ProfileAvatar(profile: profile, image: model.avatars[profile.id], size: 27)
@@ -162,9 +172,17 @@ struct SettingsView: View {
         Divider().padding(.vertical, 5)
         heading(L10n.text("Updates"))
         setting("GitHub Releases", icon: "arrow.down.circle") {
-            Button(updates.availableVersion.map { L10n.text("Update to %@", $0) } ?? L10n.text("Check for updates…")) { updates.check() }
-                .buttonStyle(.plain).padding(.horizontal, 8).frame(height: 24).modifier(ControlSurface())
-                .disabled(!updates.canCheck)
+            if updates.isChecking || updates.isInstalling {
+                HStack(spacing: 6) {
+                    ProgressView().controlSize(.small)
+                    Text(updates.statusMessage ?? L10n.text("Checking…"))
+                        .font(.system(size: 12)).foregroundStyle(PilotStyle.muted)
+                }
+            } else {
+                Button(updates.availableVersion.map { L10n.text("Update to %@", $0) } ?? L10n.text("Check for updates…")) { updates.check() }
+                    .buttonStyle(.plain).padding(.horizontal, 8).frame(height: 24).modifier(ControlSurface())
+                    .disabled(!updates.canCheck)
+            }
         }
         setting(L10n.text("Check daily"), icon: "clock") {
             Toggle(L10n.text("Check daily"), isOn: Binding(get: { updates.automaticChecks }, set: updates.setAutomaticChecks))
@@ -179,11 +197,21 @@ struct SettingsView: View {
         if let loginError { Text(loginError).font(.callout).foregroundStyle(.red) }
         Divider().padding(.vertical, 5)
         heading(L10n.text("Permissions"))
-        setting(L10n.text("Accessibility"), icon: "hand.raised") {
+        setting(PrivacySettings.accessibilityTitle, icon: "hand.raised") {
             if model.trusted {
-                Label(L10n.text("Enabled"), systemImage: "checkmark").foregroundStyle(PilotStyle.muted)
+                PermissionStatusBadge()
             } else {
                 PermissionSettingsButton(action: model.permission)
+            }
+        }
+        if model.fileAccessDenied || !model.profiles.isEmpty {
+            setting(L10n.text("Chrome data"), icon: "folder") {
+                if !model.fileAccessDenied {
+                    PermissionStatusBadge()
+                } else {
+                    PermissionSettingsButton(accessibilityLabel: L10n.text("Open Files & Folders settings"),
+                                             action: model.openFilesAndFoldersSettings)
+                }
             }
         }
     }

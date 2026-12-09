@@ -1,12 +1,14 @@
 #!/bin/bash
 set -euo pipefail
 
-# Derive both native packages from one signed Universal app, including its Sparkle helpers.
+# Derive both native DMG installers and in-app update ZIPs from one signed Universal app.
 app="${1:?usage: package-thin-apps.sh <universal.app> <output-directory>}"
 out="${2:?missing output directory}"
+repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 executable="$app/Contents/MacOS/ChromeProfilePilot"
 version="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")"
-lipo "$executable" -verify_arch arm64 x86_64
+lipo "$executable" -verify_arch arm64
+lipo "$executable" -verify_arch x86_64
 codesign --verify --deep --strict --all-architectures "$app"
 
 mkdir -p "$out"
@@ -18,6 +20,7 @@ for arch in arm64 x86_64; do
     ditto --arch "$arch" "$app" "$thin"
     test "$(lipo -archs "$thin/Contents/MacOS/ChromeProfilePilot")" = "$arch"
     codesign --verify --deep --strict --all-architectures "$thin"
-    ditto -c -k --keepParent --norsrc "$thin" "$stage/ChromeProfilePilot-$version-$arch.zip"
+    ditto -c -k --sequesterRsrc --keepParent "$thin" "$stage/ChromeProfilePilot-$version-$arch.zip"
+    "$repo_root/scripts/package-dmg.sh" "$thin" "$stage/ChromeProfilePilot-$version-$arch.dmg"
 done
-mv "$stage/"*.zip "$out/"
+mv "$stage/"*.zip "$stage/"*.dmg "$out/"

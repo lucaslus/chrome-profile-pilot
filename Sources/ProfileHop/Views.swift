@@ -13,6 +13,8 @@ struct PilotPanelContents: View {
         Group {
             if model.showingSettings {
                 SettingsView(model: model)
+            } else if model.showingPermissions {
+                PermissionsView(model: model)
             } else {
                 SwitcherView(model: model)
             }
@@ -87,14 +89,22 @@ struct SwitcherView: View {
         HStack(spacing: 8) {
             Image(systemName: "exclamationmark.triangle").foregroundStyle(PilotStyle.warningAccent)
                 .accessibilityHidden(true)
-            Text(model.permissionTarget.map { L10n.text("Enable Accessibility to switch to %@.", $0) }
-                 ?? L10n.text("Enable Accessibility to switch windows."))
+            Text(permissionBarMessage)
                 .font(.system(size: 12)).foregroundStyle(PilotStyle.ink)
                 .lineLimit(1).truncationMode(.tail)
             Spacer(minLength: 4)
             PermissionSettingsButton(showShortcut: true, action: model.permission)
         }.padding(.leading, 19).padding(.trailing, 14).frame(height: 44)
             .background(PilotStyle.warningBackground)
+    }
+
+    private var permissionBarMessage: String {
+        if PrivacySettings.usesModernDeviceControlLabel {
+            return model.permissionTarget.map { L10n.text("Enable Device Control and Data Access to switch to %@.", $0) }
+                ?? L10n.text("Enable Device Control and Data Access to switch windows.")
+        }
+        return model.permissionTarget.map { L10n.text("Enable Accessibility to switch to %@.", $0) }
+            ?? L10n.text("Enable Accessibility to switch windows.")
     }
 
     private var results: some View {
@@ -198,6 +208,92 @@ struct SwitcherView: View {
     private func clearSearch() {
         model.query = ""
         NotificationCenter.default.post(name: .focusProfileSearch, object: nil)
+    }
+}
+
+struct PermissionsView: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 9) {
+                Image(systemName: "lock.shield").font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(PilotStyle.muted).accessibilityHidden(true)
+                Text(L10n.text("Permissions")).font(.system(size: 18, weight: .medium))
+                Spacer()
+                IconControl(symbol: "slider.horizontal.3", label: L10n.text("Settings")) { model.showSettings?() }
+                    .foregroundStyle(PilotStyle.muted)
+                IconControl(symbol: "xmark", label: L10n.text("Close panel")) { model.hidePanel?() }
+                    .foregroundStyle(PilotStyle.muted)
+            }.padding(.leading, 19).padding(.trailing, 12).frame(height: 59)
+            Divider()
+            VStack(spacing: 16) {
+                Text(model.isTranslocated
+                     ? L10n.text("Move Chrome Profile Pilot to Applications before granting permissions.")
+                     : L10n.text("Allow access to read and switch Chrome profiles."))
+                    .font(.callout).foregroundStyle(PilotStyle.muted)
+                    .multilineTextAlignment(.center)
+                VStack(spacing: 0) {
+                    permissionRow(
+                        title: L10n.text("Chrome data"),
+                        detail: L10n.text("Allow Google Chrome in Files & Folders"),
+                        granted: !model.fileAccessDenied,
+                        buttonLabel: L10n.text("Open Files & Folders settings"),
+                        action: model.openFilesAndFoldersSettings
+                    )
+                    Divider().padding(.leading, 48)
+                    permissionRow(
+                        title: PrivacySettings.accessibilityTitle,
+                        detail: L10n.text("Switch Chrome windows"),
+                        granted: model.trusted,
+                        buttonLabel: PrivacySettings.accessibilitySettingsLabel(),
+                        action: model.permission
+                    )
+                }
+                .frame(width: 460)
+                .background(PilotStyle.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(PilotStyle.border, lineWidth: 1).allowsHitTesting(false)
+                }
+            }.padding(.horizontal, 24).frame(maxWidth: .infinity, maxHeight: .infinity)
+            Divider()
+            HStack(spacing: 8) {
+                Text(L10n.text("%@ of 2 enabled", String(model.grantedPermissionCount))).monospacedDigit()
+                Spacer()
+                if !model.fileAccessDenied {
+                    Button(L10n.text("Continue")) { model.finishPermissionSetup() }
+                        .buttonStyle(.plain).foregroundStyle(PilotStyle.ink).fontWeight(.medium)
+                } else {
+                    Button { model.hidePanel?() } label: {
+                        HStack(spacing: 6) { Text(L10n.text("Close")); KeyCap(text: "esc") }
+                    }.buttonStyle(.plain)
+                }
+            }.font(.system(size: 11)).foregroundStyle(PilotStyle.muted)
+                .padding(.horizontal, 18).frame(height: 40).background(PilotStyle.sidebar.opacity(0.68))
+        }.frame(height: 437)
+    }
+
+    private func permissionRow(title: String, detail: String, granted: Bool,
+                               buttonLabel: String, action: @escaping () -> Void) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: granted ? "checkmark.circle.fill" : "circle")
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(granted ? Color.green : PilotStyle.muted.opacity(0.55))
+                .frame(width: 20)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: 13.5, weight: .medium)).foregroundStyle(PilotStyle.ink)
+                Text(detail).font(.system(size: 11.5)).foregroundStyle(PilotStyle.muted).lineLimit(1)
+            }
+            Spacer(minLength: 10)
+            if granted {
+                Text(L10n.text("Enabled")).font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(PilotStyle.muted)
+            } else {
+                PermissionSettingsButton(accessibilityLabel: buttonLabel, action: action)
+            }
+        }.padding(.horizontal, 16).frame(height: 60)
     }
 }
 

@@ -50,6 +50,36 @@ enum ChromeAX {
     }
 }
 
+enum PrivacySettings {
+    static let accessibilityURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!
+    static let filesAndFoldersURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders")!
+
+    static var usesModernDeviceControlLabel: Bool {
+        ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27
+    }
+
+    static var accessibilityTitle: String {
+        usesModernDeviceControlLabel ? L10n.text("Device Control and Data Access") : L10n.text("Accessibility")
+    }
+
+    static func accessibilitySettingsLabel(showShortcut: Bool = false) -> String {
+        if usesModernDeviceControlLabel {
+            return showShortcut ? L10n.text("Open Device Control and Data Access settings (⌘O)")
+                                : L10n.text("Open Device Control and Data Access settings")
+        }
+        return showShortcut ? L10n.text("Open Accessibility settings (⌘O)")
+                            : L10n.text("Open Accessibility settings")
+    }
+
+    static func open(_ url: URL) {
+        NSWorkspace.shared.open(url)
+    }
+
+    static func isTranslocated(bundlePath: String = Bundle.main.bundlePath) -> Bool {
+        bundlePath.contains("/AppTranslocation/")
+    }
+}
+
 @MainActor
 final class ChromeSwitcher {
     nonisolated static let bundleID = "com.google.Chrome"
@@ -58,9 +88,7 @@ final class ChromeSwitcher {
     nonisolated static func requestPermission() {
         let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
         _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
-        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
-            NSWorkspace.shared.open(url)
-        }
+        PrivacySettings.open(PrivacySettings.accessibilityURL)
     }
 
     func openProfilePicker() async throws {

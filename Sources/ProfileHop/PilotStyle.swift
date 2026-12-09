@@ -114,13 +114,21 @@ struct IconControl: View {
 }
 
 struct PermissionSettingsButton: View {
+    var title: String = L10n.text("Open Settings")
+    var accessibilityLabel: String = PrivacySettings.accessibilitySettingsLabel()
+    var helpText: String? = nil
     var showShortcut = false
     let action: () -> Void
+
+    private var resolvedHelp: String {
+        if let helpText { return helpText }
+        return showShortcut ? PrivacySettings.accessibilitySettingsLabel(showShortcut: true) : accessibilityLabel
+    }
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 7) {
-                Text(L10n.text("Open Settings")).font(.system(size: 12, weight: .semibold))
+                Text(title).font(.system(size: 12, weight: .semibold))
                 if showShortcut {
                     Text(verbatim: "⌘O").font(.system(size: 11, weight: .medium))
                         .opacity(0.75).accessibilityHidden(true)
@@ -130,8 +138,8 @@ struct PermissionSettingsButton: View {
                 }
             }
         }.buttonStyle(PermissionButtonStyle()).fixedSize()
-            .accessibilityLabel(L10n.text("Open Accessibility settings"))
-            .help(showShortcut ? L10n.text("Open Accessibility settings (⌘O)") : L10n.text("Open Accessibility settings"))
+            .accessibilityLabel(accessibilityLabel)
+            .help(resolvedHelp)
     }
 
     private struct PermissionButtonStyle: ButtonStyle {
@@ -142,6 +150,20 @@ struct PermissionSettingsButton: View {
                 .background(PilotStyle.ink.opacity(configuration.isPressed ? 0.72 : (hovered ? 1 : 0.9)),
                             in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 .contentShape(Rectangle()).onHover { hovered = $0 }
+        }
+    }
+}
+
+struct PermissionStatusBadge: View {
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(.green)
+                .accessibilityHidden(true)
+            Text(L10n.text("Enabled"))
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(PilotStyle.muted)
         }
     }
 }

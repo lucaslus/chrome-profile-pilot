@@ -65,4 +65,39 @@ final class ProfilesTests: XCTestCase {
         let profiles = try ProfileCatalog.decode(data)
         XCTAssertEqual(Set(profiles.map(\.menuName)), ["Alex (Person 1)", "Alex (Person 2)"])
     }
+
+    func testPermissionDeniedErrorDetection() {
+        XCTAssertTrue(ProfileError.isPermissionDenied(CocoaError(.fileReadNoPermission)))
+        XCTAssertTrue(ProfileError.isPermissionDenied(POSIXError(.EPERM)))
+        XCTAssertTrue(ProfileError.isPermissionDenied(POSIXError(.EACCES)))
+        let wrapped = NSError(domain: NSCocoaErrorDomain, code: CocoaError.fileReadUnknown.rawValue,
+                              userInfo: [NSUnderlyingErrorKey: NSError(domain: NSPOSIXErrorDomain, code: Int(EPERM))])
+        XCTAssertTrue(ProfileError.isPermissionDenied(wrapped))
+        XCTAssertFalse(ProfileError.isPermissionDenied(CocoaError(.fileReadNoSuchFile)))
+        XCTAssertFalse(ProfileError.isPermissionDenied(POSIXError(.ENOENT)))
+    }
+
+    func testLoadMapsUnreadableLocalStateToPermissionDenied() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("ProfileCatalogTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let localState = directory.appendingPathComponent("Local State")
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: localState.path)
+            try? FileManager.default.removeItem(at: directory)
+        }
+        try fixture(["Default": ["name": "Work"]]).write(to: localState)
+        XCTAssertTrue(ProfileCatalog.hasReadAccess(root: directory))
+        XCTAssertEqual(try ProfileCatalog.load(root: directory).map(\.name), ["Work"])
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: localState.path)
+        XCTAssertFalse(ProfileCatalog.hasReadAccess(root: directory))
+        XCTAssertThrowsError(try ProfileCatalog.load(root: directory)) { error in
+            XCTAssertEqual(error as? ProfileError, .permissionDenied)
+        }
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: localState.path)
+        XCTAssertTrue(ProfileCatalog.hasReadAccess(root: directory))
+        try FileManager.default.removeItem(at: localState)
+        XCTAssertTrue(ProfileCatalog.hasReadAccess(root: directory))
+    }
 }

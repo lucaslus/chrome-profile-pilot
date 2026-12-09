@@ -38,6 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     private func startApplication() {
+        BundleUpdater.cleanupPreviousBundle(targetApp: Bundle.main.bundleURL)
         let others = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "com.lucas.ProfileHop")
             .filter { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }
         if let existing = others.first {
@@ -48,8 +49,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         NSApp.setActivationPolicy(.accessory)
         model = AppModel()
         model.showPanel = { [weak self] in self?.presentPanel() }
-        model.hidePanel = { [weak self] in self?.panel.orderOut(nil) }
+        model.hidePanel = { [weak self] in self?.dismissPanel() }
         model.showSettings = { [weak self] in self?.presentSettings() }
+        model.syncPanelWindow = { [weak self] in self?.syncPanelWindow() }
+        model.onPermissionsCompleted = { [weak self] in self?.completePermissionsTransition() }
         model.changeLanguage = { [weak self] in self?.reopen(in: $0) }
         model.didChange = { [weak self] in self?.refreshMenu() }
         updates.start()
@@ -69,6 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         panel.hasShadow = true
         panel.isReleasedWhenClosed = false
         panel.isMovableByWindowBackground = true
+        panel.hidesOnDeactivate = false
         panel.level = .floating
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.delegate = self
@@ -79,7 +83,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             if self.model.showingSettings {
                 if let recorder = self.panel.firstResponder as? RecorderButton, recorder.recording { return event }
                 if modifiers.isEmpty && event.keyCode == 53 { self.presentPanel(); return nil }
-                if modifiers == .command && event.keyCode == 13 { self.panel.orderOut(nil); return nil }
+                if modifiers == .command && event.keyCode == 13 { self.dismissPanel(); return nil }
+                return event
+            }
+            if self.model.showingPermissions {
+                if modifiers.isEmpty && event.keyCode == 53 { self.dismissPanel(); return nil }
+                if modifiers == .command && event.keyCode == 13 { self.dismissPanel(); return nil }
                 return event
             }
             // Let the input method consume arrows, Return and Escape while choosing a candidate.
@@ -93,7 +102,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             }
             guard modifiers.isEmpty else { return event }
             switch event.keyCode {
-            case 53: self.panel.orderOut(nil)
+            case 53: self.dismissPanel()
             case 125: self.model.selectedIndex = min(self.model.selectedIndex + 1, max(0, self.model.filtered.count - 1))
             case 126: self.model.selectedIndex = max(0, self.model.selectedIndex - 1)
             case 36, 76: self.model.chooseSelected()
@@ -104,8 +113,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         permissionTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                let trusted = AXIsProcessTrusted()
-                if self.model.trusted != trusted { self.model.trusted = trusted }
+                self.model.pollPermissions(checkFileAccess: self.panel.isVisible)
             }
         }
         if !UserDefaults.standard.bool(forKey: "hasLaunched") {
@@ -182,7 +190,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     private func rebuildMenu(updateVersion: String?) {
         guard statusItem != nil else { return }
-        let menu = NSMenu()
+        let menu = statusItem.menu ?? NSMenu()
+        menu.delegate = self
+        menu.removeAllItems()
         let search = NSMenuItem(title: L10n.text("Search profiles…  %@", model.launcher.label), action: #selector(openSearch), keyEquivalent: "")
         search.target = self
         menu.addItem(search)
@@ -195,6 +205,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         manage.image = NSImage(systemSymbolName: "person.2", accessibilityDescription: nil)
         menu.addItem(manage)
         menu.addItem(.separator())
+        if model.fileAccessDenied {
+            let access = NSMenuItem(title: L10n.text("Chrome data access required…"), action: #selector(openSearch), keyEquivalent: "")
+            access.target = self
+            access.image = NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: nil)
+            menu.addItem(access)
+        }
         if !model.registeredProfileSlots.isEmpty {
             menu.addItem(.profileShortcutHint(modifiers: model.directModifiers))
         }
@@ -217,8 +233,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         menu.addItem(refresh)
         menu.addItem(.separator())
         menu.addItem(withTitle: L10n.text("Quit Chrome Profile Pilot"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        statusItem.menu = menu
+        if statusItem.menu !== menu { statusItem.menu = menu }
         statusItem.button?.toolTip = L10n.text("Chrome Profile Pilot · %@", model.launcher.label)
+    }
+
+    func menuWillOpen(_ menu: NSMenu) {
+        guard menu === statusItem?.menu, model.fileAccessDenied || !model.trusted else { return }
+        model.refresh()
     }
 
     func presentPanel() {
@@ -227,21 +248,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         model.showingSettings = false
         panel.title = "Chrome Profile Pilot"
         showPalette()
-        NotificationCenter.default.post(name: .focusProfileSearch, object: nil)
+        if !model.showingPermissions {
+            NotificationCenter.default.post(name: .focusProfileSearch, object: nil)
+        }
     }
 
     private func showPalette() {
+        let wasVisible = panel.isVisible
         model.refresh()
-        let screen = NSScreen.screens.first(where: { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) }) ?? NSScreen.main
-        if let screen {
-            let area = screen.visibleFrame
-            let desiredY = area.midY - panel.frame.height / 2 + 52
-            let topLimit = area.maxY - panel.frame.height
-            panel.setFrameOrigin(NSPoint(x: area.midX - panel.frame.width / 2,
-                                         y: max(area.minY, min(desiredY, topLimit))))
+        syncPanelWindow()
+        if !wasVisible {
+            let screen = NSScreen.screens.first(where: { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) }) ?? NSScreen.main
+            if let screen {
+                let area = screen.visibleFrame
+                let desiredY = area.midY - panel.frame.height / 2 + 52
+                let topLimit = area.maxY - panel.frame.height
+                panel.setFrameOrigin(NSPoint(x: area.midX - panel.frame.width / 2,
+                                             y: max(area.minY, min(desiredY, topLimit))))
+            }
         }
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
+    }
+
+    private func syncPanelWindow() {
+        guard panel != nil else { return }
+        panel.level = model.shouldKeepPanelOpen ? .normal : .floating
+    }
+
+    private func dismissPanel() {
+        model.awaitingPermission = false
+        syncPanelWindow()
+        panel.orderOut(nil)
+    }
+
+    private func completePermissionsTransition() {
+        syncPanelWindow()
+        guard panel.isVisible else { return }
+        NSApp.activate(ignoringOtherApps: true)
+        panel.makeKeyAndOrderFront(nil)
+        if !model.showingSettings {
+            NotificationCenter.default.post(name: .focusProfileSearch, object: nil)
+        }
     }
 
     func presentSettings() {
@@ -257,14 +305,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     func applicationDidBecomeActive(_ notification: Notification) { model?.refresh() }
     func windowDidBecomeKey(_ notification: Notification) {
         guard notification.object as? NSWindow === panel else { return }
+        if model.fileAccessDenied || !model.trusted { model.refresh() }
         // AppKit can finish assigning the initial responder after presenting a panel.
         DispatchQueue.main.async { [weak self] in
-            guard let self, self.panel.isKeyWindow, !self.model.showingSettings else { return }
+            guard let self, self.panel.isKeyWindow, !self.model.showingSettings, !self.model.showingPermissions else { return }
             NotificationCenter.default.post(name: .focusProfileSearch, object: nil)
         }
     }
     func windowDidResignKey(_ notification: Notification) {
-        if notification.object as? NSWindow === panel { panel.orderOut(nil) }
+        guard notification.object as? NSWindow === panel else { return }
+        if !model.shouldKeepPanelOpen {
+            dismissPanel()
+        }
     }
     @objc func openSearch() { presentPanel() }
     @objc func openSettings() { presentSettings() }
