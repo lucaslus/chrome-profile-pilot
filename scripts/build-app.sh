@@ -30,7 +30,7 @@ iconutil -c icns "$stage/ChromeProfilePilot.iconset" -o "$app/Contents/Resources
 for localization in Sources/ProfileCore/Resources/*.lproj; do
     ditto "$localization" "$app/Contents/Resources/${localization##*/}"
 done
-install -m 755 cli/chrome-profile-pilot "$app/Contents/Resources/chrome-profile-pilot"
+install -m 755 cli/chrome-profile-pilot cli/install-cli "$app/Contents/Resources/"
 cp Info.plist "$app/Contents/Info.plist"
 
 codesign "${sign_flags[@]}" --options runtime --identifier com.lucas.ProfileHop "$app"

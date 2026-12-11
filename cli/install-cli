@@ -1,0 +1,31 @@
+#!/bin/bash
+set -eu
+
+cli="/Applications/Chrome Profile Pilot.app/Contents/Resources/chrome-profile-pilot"
+if [[ ! -x "$cli" ]]; then
+    echo "Install a CLI-enabled Chrome Profile Pilot.app in /Applications first." >&2
+    exit 1
+fi
+
+# Prefer a personal bin directory if this shell already searches it.
+bin_dir=/usr/local/bin
+if [[ ":${PATH}:" == *":$HOME/.local/bin:"* ]]; then
+    bin_dir="$HOME/.local/bin"
+    /bin/mkdir -p "$bin_dir"
+elif [[ ! -d "$bin_dir" ]]; then
+    /bin/mkdir -p "$bin_dir" 2>/dev/null || /usr/bin/sudo /bin/mkdir -p "$bin_dir"
+fi
+
+link="$bin_dir/chrome-profile-pilot"
+if [[ ! "$link" -ef "$cli" ]]; then
+    if [[ -e "$link" || -L "$link" ]]; then
+        echo "A different file already exists at $link." >&2
+        exit 1
+    fi
+    if [[ "$bin_dir" == /usr/local/bin && ! -w "$bin_dir" ]]; then
+        /usr/bin/sudo /bin/ln -s "$cli" "$link"
+    else
+        /bin/ln -s "$cli" "$link"
+    fi
+fi
+printf 'CLI ready: %s\n' "$link"

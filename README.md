@@ -10,11 +10,15 @@ macOS 菜单栏工具，用全局快捷键在 Google Chrome Profile 之间切换
 
 ## Agent CLI
 
-CLI 随 macOS 应用一起安装。安装了含 CLI 的 **Chrome Profile Pilot.app** 后，直接从第 2 步开始。
+CLI 内置于新版 **Chrome Profile Pilot.app**，随 App 更新。要让终端和桌面 agent 直接使用 `chrome-profile-pilot`，先将 App 拖入「应用程序」，然后运行一次这条命令。
 
-### 1. 安装含 CLI 的 App
+```sh
+"/Applications/Chrome Profile Pilot.app/Contents/Resources/install-cli"
+```
 
-`v1.5.0` 及更早版本的安装包没有 CLI。要从 `main` 安装，先准备 Swift 6 并配置本机签名证书，再执行以下命令。[构建说明](#构建)
+看到 `CLI ready` 后，在当前终端运行 `chrome-profile-pilot list` 即可验证。安装命令优先使用已在 `PATH` 中的 `~/.local/bin`，否则使用 macOS 默认的 `/usr/local/bin`。写入系统目录时可能需要输入管理员密码。重复执行会复用已有链接。
+
+**版本要求**　`v1.5.0` 及更早的发布包没有 CLI。要在新版发布前使用，请先按[构建说明](#构建)配置签名证书，运行以下命令，将 Finder 选中的 App 拖入「应用程序」，再执行上方的一键安装命令。
 
 ```sh
 git clone https://github.com/lucaslus/chrome-profile-pilot.git
@@ -22,31 +26,7 @@ cd chrome-profile-pilot
 ./scripts/build-app.sh && open -R "dist/Chrome Profile Pilot.app"
 ```
 
-Finder 会选中构建好的 App。退出正在运行的旧版，将新版拖入 `/Applications`，从那里打开。
-
-### 2. 安装命令并验证
-
-在终端执行以下命令。链接始终指向已安装的 App，后续更新会自动使用新版 CLI。
-
-```sh
-pilot_cli="/Applications/Chrome Profile Pilot.app/Contents/Resources/chrome-profile-pilot"
-if [ -x "$pilot_cli" ]; then
-  mkdir -p "$HOME/.local/bin" && ln -si "$pilot_cli" "$HOME/.local/bin/chrome-profile-pilot"
-else
-  echo "当前 App 缺少 CLI，请先完成第 1 步。" >&2
-fi
-```
-
-在当前终端启用命令，并列出本机 Profile。
-
-```sh
-export PATH="$HOME/.local/bin:$PATH"
-chrome-profile-pilot list
-```
-
-要让新终端也能找到命令，将上面的 `export PATH` 一行加入 `~/.zshrc`。桌面 agent 也可以直接调用 `~/.local/bin/chrome-profile-pilot`。
-
-### 3. 切换 Profile
+### 切换 Profile
 
 ```sh
 chrome-profile-pilot list                  # 列出名称和目录 ID
