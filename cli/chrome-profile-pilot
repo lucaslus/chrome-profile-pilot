@@ -1,0 +1,22 @@
+#!/bin/bash
+set -eu
+if [[ $# == 0 || ${1:-} == --help || ${1:-} == -h ]]; then
+    echo 'Usage: chrome-profile-pilot list | active | activate <profile-directory>'
+    exit 0
+fi
+
+# Launch the signed application in the user's GUI session so macOS checks its
+# Accessibility grant. The caller gets the completed worker's JSON response.
+tool_path=$(realpath "$0")
+app_dir=$(cd "$(dirname "$tool_path")/../.." && pwd -P)
+umask 077
+work=$(mktemp -d "${TMPDIR:-/tmp}/chrome-profile-pilot.XXXXXXXX")
+reply="$work/reply"
+touch "$reply"
+trap '/bin/rm "$reply"; /bin/rmdir "$work"' EXIT
+/usr/bin/open -n -g -W -a "$app_dir" --stdout "$reply" --args --agent "$@" >/dev/null 2>&1 || :
+case "$(/usr/bin/plutil -extract ok raw -expect bool -o - "$reply" 2>/dev/null || :)" in
+    true) /bin/cat "$reply" ;;
+    false) /bin/cat "$reply" >&2; exit 1 ;;
+    *) echo '{"ok":false,"code":"worker_unavailable","message":"The signed app returned no valid response."}' >&2; exit 1 ;;
+esac

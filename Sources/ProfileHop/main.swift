@@ -40,7 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private func startApplication() {
         BundleUpdater.cleanupPreviousBundle(targetApp: Bundle.main.bundleURL)
         let others = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "com.lucas.ProfileHop")
-            .filter { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }
+            .filter { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier && $0.activationPolicy != .prohibited }
         if let existing = others.first {
             existing.activate(options: [.activateIgnoringOtherApps])
             NSApp.terminate(nil)
@@ -335,6 +335,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 }
 
 let arguments = CommandLine.arguments
+if arguments.dropFirst().first == "--agent" {
+    let app = NSApplication.shared
+    app.setActivationPolicy(.prohibited)
+    Task { @MainActor in exit(await AgentCLI.run(Array(arguments.dropFirst(2)))) }
+    app.run()
+    exit(1)
+}
 if arguments.contains("--list") {
     do {
         let profiles = try ProfileCatalog.load(savedOrder: UserDefaults.standard.stringArray(forKey: "profileOrder") ?? [])

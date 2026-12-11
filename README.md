@@ -8,6 +8,58 @@ macOS 菜单栏工具，用全局快捷键在 Google Chrome Profile 之间切换
 
 在菜单栏图标中选择 **检查更新…**，也可以在 **设置 → 通用** 中检查。应用运行时默认每天检查一次 GitHub Releases；发现新版时菜单栏图标会变成下载箭头。点击菜单中的版本号可查看更新说明并选择 **安装并重启**：应用会下载对应架构的安装包，对照 `SHA256SUMS.txt` 校验 SHA-256 并验证代码签名，随后通过 macOS `RENAME_SWAP` 原子替换应用并自动重启（启动失败会自动回滚）。自动检查开关位于同一设置页。
 
+## Agent CLI
+
+CLI 随 macOS 应用一起安装。安装了含 CLI 的 **Chrome Profile Pilot.app** 后，直接从第 2 步开始。
+
+### 1. 安装含 CLI 的 App
+
+`v1.5.0` 及更早版本的安装包没有 CLI。要从 `main` 安装，先准备 Swift 6 并配置本机签名证书，再执行以下命令。[构建说明](#构建)
+
+```sh
+git clone https://github.com/lucaslus/chrome-profile-pilot.git
+cd chrome-profile-pilot
+./scripts/build-app.sh && open -R "dist/Chrome Profile Pilot.app"
+```
+
+Finder 会选中构建好的 App。退出正在运行的旧版，将新版拖入 `/Applications`，从那里打开。
+
+### 2. 安装命令并验证
+
+在终端执行以下命令。链接始终指向已安装的 App，后续更新会自动使用新版 CLI。
+
+```sh
+pilot_cli="/Applications/Chrome Profile Pilot.app/Contents/Resources/chrome-profile-pilot"
+if [ -x "$pilot_cli" ]; then
+  mkdir -p "$HOME/.local/bin" && ln -si "$pilot_cli" "$HOME/.local/bin/chrome-profile-pilot"
+else
+  echo "当前 App 缺少 CLI，请先完成第 1 步。" >&2
+fi
+```
+
+在当前终端启用命令，并列出本机 Profile。
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+chrome-profile-pilot list
+```
+
+要让新终端也能找到命令，将上面的 `export PATH` 一行加入 `~/.zshrc`。桌面 agent 也可以直接调用 `~/.local/bin/chrome-profile-pilot`。
+
+### 3. 切换 Profile
+
+```sh
+chrome-profile-pilot list                  # 列出名称和目录 ID
+chrome-profile-pilot activate "Profile 2"  # 使用 list 返回的 directory
+chrome-profile-pilot active                # 查看 Chrome 选中的 Profile 和前台状态
+```
+
+首次切换时，在 **系统设置 → 隐私与安全性 → 辅助功能** 中允许 **Chrome Profile Pilot**。请在目标 Mac 已登录的图形桌面会话中运行 CLI。
+
+`activate` 会激活目标 Profile 已有的窗口，没有窗口时由 Chrome 打开。确认目标 Profile 的窗口已到前台后，命令向标准输出写入含 `directory` 和 `"frontmost":true` 的 JSON，并以 0 退出。失败时错误 JSON 写入标准错误，退出码非零，agent 应停止后续页面操作。
+
+切换后，桌面 agent 应重新获取前台窗口。使用 Playwright 或 CDP 的 agent 还需在自己的连接中选中目标标签页，已有的页面句柄仍指向原页面。
+
 ## 使用
 
 界面默认跟随系统语言。可在 **设置 → 通用 → 语言**（**Settings → General → Language**）选择简体中文或 English。切换后应用会重新打开。
@@ -36,7 +88,7 @@ macOS 菜单栏工具，用全局快捷键在 Google Chrome Profile 之间切换
 
 ## 构建
 
-需要 Xcode Command Line Tools（Swift 6 或以上）。
+需要 Xcode Command Line Tools（Swift 6 或以上）。首次构建时，在登录钥匙串中准备代码签名证书及其私钥，运行 `security find-identity -p codesigning` 查看证书指纹。将选定的 40 位 SHA-1 指纹单独一行写入 `~/Library/Application Support/Chrome Profile Pilot/signing-identity`。此文件仅保存公开指纹。CI 可通过 `PILOT_SIGN_IDENTITY` 指定指纹；本机已有固定指纹时，两者必须一致。
 
 ```sh
 swift test
@@ -44,7 +96,7 @@ swift test
 ./scripts/package-dmg.sh 'dist/Chrome Profile Pilot.app' 'dist/ChromeProfilePilot-universal.dmg'
 ```
 
-构建产物为 `dist/Chrome Profile Pilot.app`，并可通过 `scripts/package-dmg.sh` 生成带拖拽到「应用程序」布局的 `.dmg` 安装包。构建脚本会自动从钥匙串检测可用的签名证书（优先 `Developer ID Application`，其次 `Apple Development`，也可通过 `PILOT_SIGN_IDENTITY` 显式指定），未找到证书时才回退到 ad hoc 签名（`-`）。使用固定证书签名可保持稳定代码要求，避免重新构建或更新后导致 macOS TCC 权限失效。
+构建产物为 `dist/Chrome Profile Pilot.app`，并可通过 `scripts/package-dmg.sh` 生成带拖拽到「应用程序」布局的 `.dmg` 安装包。应用和 DMG 均使用指定证书签名。证书或私钥缺失、指纹冲突或签名失败都会中止构建。持续使用同一身份可让后续本地版本继承已有的辅助功能授权。
 
 ### 发布新版本
 

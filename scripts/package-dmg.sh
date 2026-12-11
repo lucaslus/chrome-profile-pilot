@@ -7,7 +7,9 @@ repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 volname="Chrome Profile Pilot"
 app_name="$(basename "$app")"
 
-codesign --verify --deep --strict --all-architectures "$app"
+source "$repo_root/scripts/signing.sh"
+configure_signing
+codesign --verify --deep --strict --all-architectures -R="$signer_requirement" "$app"
 
 mkdir -p "$(dirname "$out")"
 stage="$(mktemp -d "${TMPDIR:-/tmp}/pilot-dmg.XXXXXX")"
@@ -83,24 +85,7 @@ device=""
 rm -f "$out"
 hdiutil convert "$rw_dmg" -format UDZO -imagekey zlib-level=9 -o "$out" >/dev/null
 
-# Sign the DMG container when a real certificate is available.
-sign_identity="${PILOT_SIGN_IDENTITY:-}"
-if [[ -z "$sign_identity" ]]; then
-    identities="$(security find-identity -v -p codesigning 2>/dev/null || true)"
-    for pattern in 'Developer ID Application:' 'Apple Development:' 'Chrome Profile Pilot'; do
-        sha="$(printf '%s\n' "$identities" | awk -v pat="$pattern" '$0 ~ pat { print $2; exit }')"
-        if [[ -n "$sha" ]]; then
-            sign_identity="$sha"
-            break
-        fi
-    done
-fi
-if [[ -n "$sign_identity" && "$sign_identity" != "-" ]]; then
-    dmg_flags=(--force --sign "$sign_identity")
-    if security find-identity -v -p codesigning 2>/dev/null | grep -F "$sign_identity" | grep -q 'Developer ID Application:'; then
-        dmg_flags+=(--timestamp)
-    fi
-    codesign "${dmg_flags[@]}" "$out"
-fi
+codesign "${sign_flags[@]}" "$out"
+codesign --verify --strict -R="$signer_requirement" "$out"
 
 printf 'Packaged DMG: %s\n' "$out"

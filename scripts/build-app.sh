@@ -2,6 +2,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+source scripts/signing.sh
+configure_signing
+
 # Release assets run natively on both Apple Silicon and Intel Macs.
 mkdir -p dist
 stage="$(mktemp -d "$PWD/dist/build.XXXXXX")"
@@ -27,37 +30,11 @@ iconutil -c icns "$stage/ChromeProfilePilot.iconset" -o "$app/Contents/Resources
 for localization in Sources/ProfileCore/Resources/*.lproj; do
     ditto "$localization" "$app/Contents/Resources/${localization##*/}"
 done
+install -m 755 cli/chrome-profile-pilot "$app/Contents/Resources/chrome-profile-pilot"
 cp Info.plist "$app/Contents/Info.plist"
 
-resolve_sign_identity() {
-    if [[ -n "${PILOT_SIGN_IDENTITY:-}" ]]; then
-        printf '%s\n' "$PILOT_SIGN_IDENTITY"
-        return
-    fi
-    local identities
-    identities="$(security find-identity -v -p codesigning 2>/dev/null || true)"
-    for pattern in 'Developer ID Application:' 'Apple Development:' 'Chrome Profile Pilot'; do
-        local sha
-        sha="$(printf '%s\n' "$identities" | awk -v pat="$pattern" '$0 ~ pat { print $2; exit }')"
-        if [[ -n "$sha" ]]; then
-            printf '%s\n' "$sha"
-            return
-        fi
-    done
-    printf '%s\n' "-"
-}
-
-sign_identity="$(resolve_sign_identity)"
-if [[ "$sign_identity" == "-" ]]; then
-    codesign --force --sign - --identifier com.lucas.ProfileHop "$app"
-else
-    sign_flags=(--force --options runtime --sign "$sign_identity")
-    if security find-identity -v -p codesigning 2>/dev/null | grep -F "$sign_identity" | grep -q 'Developer ID Application:'; then
-        sign_flags+=(--timestamp)
-    fi
-    codesign "${sign_flags[@]}" --identifier com.lucas.ProfileHop "$app"
-fi
-codesign --verify --deep --strict --all-architectures "$app"
+codesign "${sign_flags[@]}" --options runtime --identifier com.lucas.ProfileHop "$app"
+codesign --verify --deep --strict --all-architectures -R="$signer_requirement" "$app"
 # Replace only the generated product after both slices and the signature validate.
 rm -rf "$PWD/dist/Chrome Profile Pilot.app"
 mv "$app" "$PWD/dist/"
