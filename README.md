@@ -10,7 +10,9 @@ macOS 菜单栏工具，用全局快捷键在 Google Chrome Profile 之间切换
 
 ## Agent CLI
 
-CLI 内置于新版 **Chrome Profile Pilot.app**，随 App 更新。要让终端和桌面 agent 直接使用 `chrome-profile-pilot`，先将 App 拖入「应用程序」，然后运行一次这条命令。
+CLI 内置于新版 **Chrome Profile Pilot.app**，随 App 更新。将 App 拖入「应用程序」后，点击菜单栏图标，在「设置…」下方选择 **安装命令行工具…**。完成后菜单会显示 **✓ 命令行工具已安装**，可在终端运行 `chrome-profile-pilot list`。
+
+也可以在终端执行一键安装命令。
 
 ```sh
 "/Applications/Chrome Profile Pilot.app/Contents/Resources/install-cli"

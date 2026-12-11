@@ -135,3 +135,12 @@
 "Updates" = "Updates";
 "You’re up to date" = "You’re up to date";
 "You’re up to date (v%@)." = "You’re up to date (v%@).";
+"Install Command Line Tool…" = "Install Command Line Tool…";
+"Installing Command Line Tool…" = "Installing Command Line Tool…";
+"Command Line Tool Installed" = "Command Line Tool Installed";
+"Run chrome-profile-pilot list in Terminal to see your profiles." = "Run chrome-profile-pilot list in Terminal to see your profiles.";
+"Couldn’t install the command line tool." = "Couldn’t install the command line tool.";
+"Open Chrome Profile Pilot from Applications and try again." = "Open Chrome Profile Pilot from Applications and try again.";
+"Reinstall Chrome Profile Pilot and try again." = "Reinstall Chrome Profile Pilot and try again.";
+"Another file already exists at %@." = "Another file already exists at %@.";
+"Check write access to /usr/local/bin and try again." = "Check write access to /usr/local/bin and try again.";

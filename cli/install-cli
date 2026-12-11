@@ -7,25 +7,40 @@ if [[ ! -x "$cli" ]]; then
     exit 1
 fi
 
-# Prefer a personal bin directory if this shell already searches it.
 bin_dir=/usr/local/bin
-if [[ ":${PATH}:" == *":$HOME/.local/bin:"* ]]; then
+if [[ ${1:-} != --gui && ":${PATH}:" == *":$HOME/.local/bin:"* ]]; then
     bin_dir="$HOME/.local/bin"
     /bin/mkdir -p "$bin_dir"
-elif [[ ! -d "$bin_dir" ]]; then
-    /bin/mkdir -p "$bin_dir" 2>/dev/null || /usr/bin/sudo /bin/mkdir -p "$bin_dir"
 fi
-
 link="$bin_dir/chrome-profile-pilot"
+
 if [[ ! "$link" -ef "$cli" ]]; then
     if [[ -e "$link" || -L "$link" ]]; then
         echo "A different file already exists at $link." >&2
-        exit 1
+        exit 2
     fi
-    if [[ "$bin_dir" == /usr/local/bin && ! -w "$bin_dir" ]]; then
-        /usr/bin/sudo /bin/ln -s "$cli" "$link"
+    if [[ "$bin_dir" == /usr/local/bin && ! -d "$bin_dir" ]]; then
+        /bin/mkdir -p "$bin_dir" 2>/dev/null || :
+    fi
+    if [[ "$bin_dir" != /usr/local/bin || -w "$bin_dir" ]]; then
+        /bin/ln -s "$cli" "$bin_dir/"
+    elif [[ ${1:-} == --gui ]]; then
+        # Only directory and link creation need elevation. The helper runs as the user.
+        result=$(/usr/bin/osascript - "$cli" <<'APPLESCRIPT'
+on run argv
+    try
+        do shell script "/bin/mkdir -p /usr/local/bin && /bin/ln -s " & quoted form of (item 1 of argv) & " /usr/local/bin/" with administrator privileges
+    on error number -128
+        return "cancelled"
+    end try
+end run
+APPLESCRIPT
+)
+        [[ "$result" != cancelled ]] || exit 3
     else
-        /bin/ln -s "$cli" "$link"
+        [[ -d "$bin_dir" ]] || /usr/bin/sudo /bin/mkdir -p "$bin_dir"
+        /usr/bin/sudo /bin/ln -s "$cli" "$bin_dir/"
     fi
 fi
+[[ "$link" -ef "$cli" ]]
 printf 'CLI ready: %s\n' "$link"

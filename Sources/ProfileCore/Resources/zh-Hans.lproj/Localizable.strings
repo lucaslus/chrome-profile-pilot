@@ -135,3 +135,12 @@
 "Updates" = "软件更新";
 "You’re up to date" = "已是最新版本";
 "You’re up to date (v%@)." = "已是最新版本（v%@）。";
+"Install Command Line Tool…" = "安装命令行工具…";
+"Installing Command Line Tool…" = "正在安装命令行工具…";
+"Command Line Tool Installed" = "命令行工具已安装";
+"Run chrome-profile-pilot list in Terminal to see your profiles." = "在终端运行 chrome-profile-pilot list 即可查看个人资料。";
+"Couldn’t install the command line tool." = "命令行工具安装失败";
+"Open Chrome Profile Pilot from Applications and try again." = "请从「应用程序」打开 Chrome Profile Pilot 后重试。";
+"Reinstall Chrome Profile Pilot and try again." = "请重新安装 Chrome Profile Pilot 后重试。";
+"Another file already exists at %@." = "%@ 已存在同名文件。";
+"Check write access to /usr/local/bin and try again." = "请检查 /usr/local/bin 的写入权限后重试。";

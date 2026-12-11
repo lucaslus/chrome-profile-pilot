@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var updateNotice: AnyCancellable?
     private var keyMonitor: Any?
     private var permissionTimer: Timer?
+    private var installingCLI = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let options = CommandLine.arguments
@@ -163,6 +164,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         let settings = NSMenuItem(title: L10n.text("Settings…"), action: #selector(openSettings), keyEquivalent: ",")
         settings.target = self
         appMenu.addItem(settings)
+        appMenu.addItem(cliMenuItem())
         appMenu.addItem(updateMenuItem(version: nil))
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: L10n.text("Quit Chrome Profile Pilot"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -180,6 +182,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     private func refreshMenu() { rebuildMenu(updateVersion: updates.availableVersion) }
+
+    private func cliMenuItem() -> NSMenuItem {
+        let item = NSMenuItem(title: L10n.text("Install Command Line Tool…"), action: #selector(installCLI), keyEquivalent: "")
+        item.target = self
+        return item
+    }
 
     private func updateMenuItem(version: String?) -> NSMenuItem {
         let item = NSMenuItem(title: version.map { L10n.text("Update to %@", $0) } ?? L10n.text("Check for updates…"),
@@ -227,6 +235,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         let settings = NSMenuItem(title: L10n.text("Settings…"), action: #selector(openSettings), keyEquivalent: ",")
         settings.target = self
         menu.addItem(settings)
+        menu.addItem(cliMenuItem())
         menu.addItem(updateMenuItem(version: updateVersion))
         let refresh = NSMenuItem(title: L10n.text("Refresh profiles"), action: #selector(refreshProfiles), keyEquivalent: "")
         refresh.target = self
@@ -322,7 +331,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     @objc func openSettings() { presentSettings() }
     @objc func checkForUpdates() { updates.check() }
 
+    @objc private func installCLI() {
+        guard !installingCLI, CLIInstallation.installedLink == nil else { return }
+        installingCLI = true
+        Task {
+            let result = await Task.detached { CLIInstallation.install() }.value
+            installingCLI = false
+            let alert = NSAlert()
+            switch result {
+            case .installed:
+                alert.messageText = L10n.text("Command Line Tool Installed")
+                alert.informativeText = L10n.text("Run chrome-profile-pilot list in Terminal to see your profiles.")
+            case .failed(let message):
+                alert.alertStyle = .warning
+                alert.messageText = L10n.text("Couldn’t install the command line tool.")
+                alert.informativeText = message
+            case .cancelled: return
+            }
+            alert.addButton(withTitle: L10n.text("OK"))
+            NSApp.activate(ignoringOtherApps: true)
+            alert.runModal()
+        }
+    }
+
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if menuItem.action == #selector(installCLI) {
+            let installed = CLIInstallation.installedLink
+            menuItem.state = installed == nil ? .off : .on
+            menuItem.toolTip = installed?.path
+            if installed != nil {
+                menuItem.title = L10n.text("Command Line Tool Installed")
+                return false
+            }
+            menuItem.title = installingCLI ? L10n.text("Installing Command Line Tool…") : L10n.text("Install Command Line Tool…")
+            return !installingCLI
+        }
         if menuItem.action == #selector(checkForUpdates) { return updates.canCheck }
         return true
     }
