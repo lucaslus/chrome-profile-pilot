@@ -10,7 +10,7 @@ macOS 菜单栏工具，用全局快捷键在 Google Chrome Profile 之间切换
 
 ## Agent CLI
 
-CLI 内置于新版 **Chrome Profile Pilot.app**，随 App 更新。将 App 拖入「应用程序」后，点击菜单栏图标，在「设置…」下方选择 **安装命令行工具…**。完成后菜单会显示 **✓ 命令行工具已安装**，可在终端运行 `chrome-profile-pilot list`。
+从 **v1.5.1** 起，CLI 随 **Chrome Profile Pilot.app** 提供和更新。将 App 拖入「应用程序」并打开，点击菜单栏图标，在「设置…」下方选择 **安装命令行工具…**。完成后菜单会显示 **✓ 命令行工具已安装**，可在终端运行 `chrome-profile-pilot list`。
 
 也可以在终端执行一键安装命令。
 
@@ -19,14 +19,6 @@ CLI 内置于新版 **Chrome Profile Pilot.app**，随 App 更新。将 App 拖�
 ```
 
 看到 `CLI ready` 后，在当前终端运行 `chrome-profile-pilot list` 即可验证。安装命令优先使用已在 `PATH` 中的 `~/.local/bin`，否则使用 macOS 默认的 `/usr/local/bin`。写入系统目录时可能需要输入管理员密码。重复执行会复用已有链接。
-
-**版本要求**　`v1.5.0` 及更早的发布包没有 CLI。要在新版发布前使用，请先按[构建说明](#构建)配置签名证书，运行以下命令，将 Finder 选中的 App 拖入「应用程序」，再执行上方的一键安装命令。
-
-```sh
-git clone https://github.com/lucaslus/chrome-profile-pilot.git
-cd chrome-profile-pilot
-./scripts/build-app.sh && open -R "dist/Chrome Profile Pilot.app"
-```
 
 ### 切换 Profile
 
@@ -60,9 +52,9 @@ chrome-profile-pilot active                # 查看 Chrome 选中的 Profile 和
 
 默认呼出键为 `⌃⌥P`，避开 Raycast / Spotlight 常见的空格组合，以及 macOS 输入法切换组合。所有全局热键采用独占注册；已有程序注册了同一组合时会提示冲突，启动时自动展示设置页。检测范围是系统已注册的全局热键，其他软件的应用内快捷键或自定义键盘监听仍需实际使用确认。
 
-点击搜索面板底部的 **打开设置**，或在面板内按 `⌘O`，在 **系统设置 → 隐私与安全性 → 辅助功能**（macOS 27 起名称为 **设备控制和数据访问**）中允许 **Chrome Profile Pilot**。如果列表未显示应用，可点击 `+`，选择 `/Applications/Chrome Profile Pilot.app`。授权后返回应用重试即可。
+缺少权限时，呼出面板会显示两行权限清单。**Chrome 数据** 用于读取个人资料，**辅助功能**（macOS 27 起称为 **设备控制和数据访问**）用于切换已打开的 Chrome 窗口。已开启的权限显示绿色对勾，点击缺失项旁的 **打开设置** 即可授权。两项都就绪后，面板会自动返回个人资料列表。
 
-在较新的 macOS（如 macOS 27 及以上）上，系统会保护 `~/Library/Application Support/Google/Chrome/` 目录。如面板显示权限设置页，请先确认已通过 DMG 将应用拖入 `/Applications` 并从那里启动，然后逐项点击 **打开设置** 开启 **Chrome 数据**（**系统设置 → 隐私与安全性 → 文件与文件夹** 中允许 **Google Chrome**）和 **设备控制和数据访问**。授权期间面板会保持打开并实时打勾，全部开启后自动进入个人资料列表。
+请从 `/Applications/Chrome Profile Pilot.app` 启动应用。如果辅助功能列表中没有 Chrome Profile Pilot，可点击 `+` 添加。Chrome 数据已可读取时，也可以点击 **继续** 浏览个人资料。
 
 应用通过辅助功能调用 Chrome 原生的“Profiles / 个人资料”菜单。已有窗口由 Chrome 自己激活；没有窗口时由 Chrome 创建。Chrome 未运行时使用 `--profile-directory` 启动所选 Profile。辅助功能权限缺失或菜单识别失败时会给出提示，不会静默通过启动命令重复开窗口。
 

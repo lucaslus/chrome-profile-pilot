@@ -88,6 +88,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 return event
             }
             if self.model.showingPermissions {
+                if modifiers == .command, event.charactersIgnoringModifiers?.lowercased() == "o", !self.model.trusted {
+                    self.model.openAccessibilitySettings()
+                    return nil
+                }
                 if modifiers.isEmpty && event.keyCode == 53 { self.dismissPanel(); return nil }
                 if modifiers == .command && event.keyCode == 13 { self.dismissPanel(); return nil }
                 return event
@@ -97,7 +101,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             if modifiers == .command {
                 switch event.charactersIgnoringModifiers?.lowercased() {
                 case "p": self.model.openProfilePicker(); return nil
-                case "o" where !self.model.trusted: self.model.permission(); return nil
+                case "o" where !self.model.trusted: self.model.openAccessibilitySettings(); return nil
                 default: break
                 }
             }
@@ -256,15 +260,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         if !panel.isVisible { model.query = ""; model.selectedIndex = 0 }
         model.showingSettings = false
         panel.title = "Chrome Profile Pilot"
-        showPalette()
+        showPalette(openingPanel: true)
         if !model.showingPermissions {
             NotificationCenter.default.post(name: .focusProfileSearch, object: nil)
         }
     }
 
-    private func showPalette() {
+    private func showPalette(openingPanel: Bool = false) {
         let wasVisible = panel.isVisible
-        model.refresh()
+        model.refresh(openingPanel: openingPanel)
         syncPanelWindow()
         if !wasVisible {
             let screen = NSScreen.screens.first(where: { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) }) ?? NSScreen.main

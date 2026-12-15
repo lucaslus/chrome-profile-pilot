@@ -201,7 +201,7 @@ struct SettingsView: View {
             if model.trusted {
                 PermissionStatusBadge()
             } else {
-                PermissionSettingsButton(action: model.permission)
+                PermissionSettingsButton(action: model.openAccessibilitySettings)
             }
         }
         if model.fileAccessDenied || !model.profiles.isEmpty {

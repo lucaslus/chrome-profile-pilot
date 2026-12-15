@@ -49,10 +49,7 @@
 "Download Page" = "前往下载页";
 "Downloading v%@…" = "正在下载 v%@…";
 "Edit" = "编辑";
-"Enable Accessibility to switch to %@." = "开启辅助功能以切换到「%@」";
 "Enable Accessibility to switch windows." = "切换窗口需要辅助功能权限";
-"Enable Device Control and Data Access to switch to %@." = "开启「设备控制和数据访问」以切换到「%@」";
-"Enable Device Control and Data Access to switch windows." = "切换窗口需要「设备控制和数据访问」权限";
 "Enable in System Settings" = "请在系统设置中开启";
 "Enabled" = "已开启";
 "General" = "通用";
@@ -63,6 +60,7 @@
 "Install Google Chrome to continue." = "请先安装 Google Chrome。";
 "Installing v%@…" = "正在安装 v%@…";
 "Key %@" = "按键 %@";
+"If the app is missing, click + to add it." = "若列表中没有本应用，点 + 添加。";
 "Language" = "语言";
 "Later" = "稍后";
 "Local profile · %@" = "本地资料 · %@";
@@ -101,6 +99,7 @@
 "Profiles: %@" = "个人资料：%@";
 "Quit Chrome Profile Pilot" = "退出 Chrome Profile Pilot";
 "Record search shortcut" = "录制搜索快捷键";
+"Read Chrome profiles" = "读取 Chrome 个人资料";
 "Refresh profiles" = "刷新个人资料";
 "Reload" = "重新加载";
 "Rename profiles with duplicate names in Chrome." = "请在 Chrome 中重命名同名的个人资料。";

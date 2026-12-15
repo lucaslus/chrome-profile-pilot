@@ -50,10 +50,6 @@ struct SwitcherView: View {
                 }.padding(.horizontal, 18).padding(.vertical, 8)
                     .background(PilotStyle.warningBackground)
             }
-            if !model.trusted {
-                Divider()
-                permissionBar
-            }
             Divider()
             actions
         }.frame(height: 437)
@@ -83,28 +79,6 @@ struct SwitcherView: View {
             Spacer()
         }.font(.system(size: 11)).foregroundStyle(PilotStyle.muted)
             .padding(.horizontal, 19).frame(height: 32)
-    }
-
-    private var permissionBar: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "exclamationmark.triangle").foregroundStyle(PilotStyle.warningAccent)
-                .accessibilityHidden(true)
-            Text(permissionBarMessage)
-                .font(.system(size: 12)).foregroundStyle(PilotStyle.ink)
-                .lineLimit(1).truncationMode(.tail)
-            Spacer(minLength: 4)
-            PermissionSettingsButton(showShortcut: true, action: model.permission)
-        }.padding(.leading, 19).padding(.trailing, 14).frame(height: 44)
-            .background(PilotStyle.warningBackground)
-    }
-
-    private var permissionBarMessage: String {
-        if PrivacySettings.usesModernDeviceControlLabel {
-            return model.permissionTarget.map { L10n.text("Enable Device Control and Data Access to switch to %@.", $0) }
-                ?? L10n.text("Enable Device Control and Data Access to switch windows.")
-        }
-        return model.permissionTarget.map { L10n.text("Enable Accessibility to switch to %@.", $0) }
-            ?? L10n.text("Enable Accessibility to switch windows.")
     }
 
     private var results: some View {
@@ -236,7 +210,7 @@ struct PermissionsView: View {
                 VStack(spacing: 0) {
                     permissionRow(
                         title: L10n.text("Chrome data"),
-                        detail: L10n.text("Allow Google Chrome in Files & Folders"),
+                        detail: L10n.text("Read Chrome profiles"),
                         granted: !model.fileAccessDenied,
                         buttonLabel: L10n.text("Open Files & Folders settings"),
                         action: model.openFilesAndFoldersSettings
@@ -244,10 +218,12 @@ struct PermissionsView: View {
                     Divider().padding(.leading, 48)
                     permissionRow(
                         title: PrivacySettings.accessibilityTitle,
-                        detail: L10n.text("Switch Chrome windows"),
+                        detail: model.awaitingPermission && !model.trusted
+                            ? L10n.text("If the app is missing, click + to add it.")
+                            : L10n.text("Switch Chrome windows"),
                         granted: model.trusted,
-                        buttonLabel: PrivacySettings.accessibilitySettingsLabel(),
-                        action: model.permission
+                        buttonLabel: PrivacySettings.accessibilitySettingsLabel(showShortcut: true),
+                        showShortcut: true, action: model.openAccessibilitySettings
                     )
                 }
                 .frame(width: 460)
@@ -259,7 +235,7 @@ struct PermissionsView: View {
             }.padding(.horizontal, 24).frame(maxWidth: .infinity, maxHeight: .infinity)
             Divider()
             HStack(spacing: 8) {
-                Text(L10n.text("%@ of 2 enabled", String(model.grantedPermissionCount))).monospacedDigit()
+                Text(L10n.text("%@ of 2 enabled", String(model.permissions.grantedCount))).monospacedDigit()
                 Spacer()
                 if !model.fileAccessDenied {
                     Button(L10n.text("Continue")) { model.finishPermissionSetup() }
@@ -275,7 +251,7 @@ struct PermissionsView: View {
     }
 
     private func permissionRow(title: String, detail: String, granted: Bool,
-                               buttonLabel: String, action: @escaping () -> Void) -> some View {
+                               buttonLabel: String, showShortcut: Bool = false, action: @escaping () -> Void) -> some View {
         HStack(spacing: 12) {
             Image(systemName: granted ? "checkmark.circle.fill" : "circle")
                 .font(.system(size: 17, weight: .medium))
@@ -291,7 +267,7 @@ struct PermissionsView: View {
                 Text(L10n.text("Enabled")).font(.system(size: 12, weight: .medium))
                     .foregroundStyle(PilotStyle.muted)
             } else {
-                PermissionSettingsButton(accessibilityLabel: buttonLabel, action: action)
+                PermissionSettingsButton(accessibilityLabel: buttonLabel, showShortcut: showShortcut, action: action)
             }
         }.padding(.horizontal, 16).frame(height: 60)
     }

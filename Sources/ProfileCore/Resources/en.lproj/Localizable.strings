@@ -49,10 +49,7 @@
 "Download Page" = "Download Page";
 "Downloading v%@…" = "Downloading v%@…";
 "Edit" = "Edit";
-"Enable Accessibility to switch to %@." = "Enable Accessibility to switch to %@.";
 "Enable Accessibility to switch windows." = "Enable Accessibility to switch windows.";
-"Enable Device Control and Data Access to switch to %@." = "Enable Device Control and Data Access to switch to %@.";
-"Enable Device Control and Data Access to switch windows." = "Enable Device Control and Data Access to switch windows.";
 "Enable in System Settings" = "Enable in System Settings";
 "Enabled" = "Enabled";
 "General" = "General";
@@ -63,6 +60,7 @@
 "Install Google Chrome to continue." = "Install Google Chrome to continue.";
 "Installing v%@…" = "Installing v%@…";
 "Key %@" = "Key %@";
+"If the app is missing, click + to add it." = "If the app is missing, click + to add it.";
 "Language" = "Language";
 "Later" = "Later";
 "Local profile · %@" = "Local profile · %@";
@@ -101,6 +99,7 @@
 "Profiles: %@" = "Profiles: %@";
 "Quit Chrome Profile Pilot" = "Quit Chrome Profile Pilot";
 "Record search shortcut" = "Record search shortcut";
+"Read Chrome profiles" = "Read Chrome profiles";
 "Refresh profiles" = "Refresh profiles";
 "Reload" = "Reload";
 "Rename profiles with duplicate names in Chrome." = "Rename profiles with duplicate names in Chrome.";

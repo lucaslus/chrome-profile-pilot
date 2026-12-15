@@ -85,12 +85,6 @@ final class ChromeSwitcher {
     nonisolated static let bundleID = "com.google.Chrome"
     nonisolated static var trusted: Bool { AXIsProcessTrusted() }
 
-    nonisolated static func requestPermission() {
-        let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
-        _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
-        PrivacySettings.open(PrivacySettings.accessibilityURL)
-    }
-
     func openProfilePicker() async throws {
         let workspace = NSWorkspace.shared
         guard let chrome = workspace.urlForApplication(withBundleIdentifier: Self.bundleID) else {

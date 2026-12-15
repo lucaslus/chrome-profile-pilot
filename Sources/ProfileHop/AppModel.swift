@@ -13,22 +13,17 @@ final class AppModel: ObservableObject {
     @Published var isChangingLanguage = false
     var changeLanguage: ((AppLanguage) -> Void)?
     @Published var showingSettings = false
-    @Published var showingPermissions = false
+    @Published private(set) var permissions = PermissionChecklist()
+    var showingPermissions: Bool { permissions.isVisible }
+    var fileAccessDenied: Bool { permissions.fileAccessDenied }
+    var trusted: Bool { permissions.trusted }
     @Published var query = ""
     @Published var selectedIndex = 0
     @Published var message: String?
     @Published var catalogError: String?
-    @Published var fileAccessDenied = false
     @Published var awaitingPermission = false
     @Published var shortcutProblems: [String] = []
-    @Published var permissionTarget: String?
     let isTranslocated = PrivacySettings.isTranslocated()
-    @Published var trusted = AXIsProcessTrusted() {
-        didSet {
-            if trusted && permissionTarget != nil { permissionTarget = nil }
-            updatePermissionFlow()
-        }
-    }
     @Published var isSwitching = false
     @Published var launcher: KeyBinding
     @Published var directModifiers: UInt32
@@ -49,15 +44,11 @@ final class AppModel: ObservableObject {
             launcher = value
         } else { launcher = .launcher }
         directModifiers = defaults.object(forKey: "directModifiers") as? UInt32 ?? UInt32(controlKey | optionKey)
-        refresh()
+        refresh(openingPanel: true)
     }
 
     var shouldKeepPanelOpen: Bool {
         showingPermissions || awaitingPermission
-    }
-
-    var grantedPermissionCount: Int {
-        (!fileAccessDenied ? 1 : 0) + (trusted ? 1 : 0)
     }
 
     var filtered: [ChromeProfile] { profiles.filter { $0.matches(query) } }
@@ -69,7 +60,8 @@ final class AppModel: ObservableObject {
         slot(profile).map { KeyBinding.modifierLabel(directModifiers) + String($0) } ?? ""
     }
 
-    func refresh() {
+    func refresh(openingPanel: Bool = false) {
+        let denied: Bool
         do {
             let catalog = try ProfileCatalog.load()
             let storedIDs = Set(catalog.map(\.id))
@@ -85,18 +77,14 @@ final class AppModel: ObservableObject {
             })
             defaults.set(profiles.map(\.id), forKey: "profileOrder")
             catalogError = nil
-            fileAccessDenied = false
+            denied = false
         } catch {
             profiles = []
             avatars = [:]
-            fileAccessDenied = (error as? ProfileError) == .permissionDenied
+            denied = (error as? ProfileError) == .permissionDenied
             catalogError = error is ProfileError ? error.localizedDescription : L10n.text("Couldn’t load profiles. %@", error.localizedDescription)
         }
-        if fileAccessDenied {
-            showingPermissions = true
-        }
-        trusted = AXIsProcessTrusted()
-        updatePermissionFlow()
+        updatePermissions(fileAccessDenied: denied, trusted: AXIsProcessTrusted(), openingPanel: openingPanel)
         selectedIndex = min(selectedIndex, max(0, filtered.count - 1))
         configureHotKeys()
         didChange?()
@@ -186,7 +174,6 @@ final class AppModel: ObservableObject {
 
     func chooseID(_ id: String) {
         guard !isSwitching else { return }
-        permissionTarget = nil
         // Re-read before every switch, but preserve this shortcut's target ID.
         refresh()
         guard let profile = profiles.first(where: { $0.id == id }) else {
@@ -202,8 +189,6 @@ final class AppModel: ObservableObject {
             do {
                 try await ChromeSwitcher().switchTo(profile, profiles: self.profiles)
             } catch SwitchError.permission {
-                self.permissionTarget = profile.name
-                self.trusted = AXIsProcessTrusted()
                 self.showPanel?()
             } catch {
                 self.message = error.localizedDescription
@@ -213,53 +198,51 @@ final class AppModel: ObservableObject {
     }
 
     func pollPermissions(checkFileAccess: Bool) {
+        if checkFileAccess {
+            let denied = !ProfileCatalog.hasReadAccess()
+            if denied != fileAccessDenied {
+                refresh()
+                return
+            }
+        }
         let isTrusted = AXIsProcessTrusted()
         if trusted != isTrusted {
-            trusted = isTrusted
+            updatePermissions(fileAccessDenied: fileAccessDenied, trusted: isTrusted)
             didChange?()
-        }
-        if checkFileAccess && fileAccessDenied && ProfileCatalog.hasReadAccess() {
-            refresh()
         }
     }
 
     func finishPermissionSetup() {
+        guard !fileAccessDenied else { return }
         permissionFinishTask?.cancel()
         permissionFinishTask = nil
-        showingPermissions = false
+        permissions.continueToProfiles()
         awaitingPermission = false
-        syncPanelWindow?()
+        onPermissionsCompleted?()
     }
 
-    private func updatePermissionFlow() {
-        if fileAccessDenied {
+    private func updatePermissions(fileAccessDenied: Bool, trusted: Bool, openingPanel: Bool = false) {
+        permissions.update(fileAccessDenied: fileAccessDenied, trusted: trusted, openingPanel: openingPanel)
+        if !permissions.isComplete {
             permissionFinishTask?.cancel()
             permissionFinishTask = nil
-            syncPanelWindow?()
-            return
-        }
-        if trusted {
+        } else {
             awaitingPermission = false
             if showingPermissions && permissionFinishTask == nil {
                 permissionFinishTask = Task { @MainActor [weak self] in
                     try? await Task.sleep(nanoseconds: 450_000_000)
-                    guard let self, !Task.isCancelled, !self.fileAccessDenied, self.trusted else { return }
-                    self.permissionFinishTask = nil
-                    self.showingPermissions = false
-                    self.onPermissionsCompleted?()
+                    guard let self, !Task.isCancelled, self.permissions.isComplete else { return }
+                    self.finishPermissionSetup()
                 }
-            } else if !showingPermissions {
-                syncPanelWindow?()
             }
-        } else {
-            syncPanelWindow?()
         }
+        syncPanelWindow?()
     }
 
-    func permission() {
+    func openAccessibilitySettings() {
         awaitingPermission = true
         syncPanelWindow?()
-        ChromeSwitcher.requestPermission()
+        PrivacySettings.open(PrivacySettings.accessibilityURL)
     }
 
     func openFilesAndFoldersSettings() {
